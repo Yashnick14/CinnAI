@@ -76,6 +76,7 @@ class SegmentationModelService:
             with self._prediction_lock:
                 results = self.model.predict(
                     source=image,
+                    # Segmentation target size: 640 pixels; minimum detection confidence: 0.25.
                     imgsz=640,
                     conf=0.25,
                     retina_masks=True,
@@ -190,6 +191,7 @@ class SegmentationModelService:
                             "Diameter model returned non-finite mask values."
                         )
                     # Ultralytics instance masks are binary; copy out of shared predictor state.
+                    # Binarize each selected mask at probability >0.5; lower values are background.
                     chosen[name] = (mask > 0.5).astype(np.uint8)
                     if chosen[name].shape != image.shape[:2]:
                         chosen[name] = cv2.resize(

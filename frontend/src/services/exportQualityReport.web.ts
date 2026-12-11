@@ -1,10 +1,12 @@
+import { translate, type Language } from "../localization/translate";
 /** Open during the user's click so browser popup protection permits the report. */
-export function prepareReportExport() {
+export function prepareReportExport(language: Language = "en") {
+  const t = (text: string) => translate(text, language);
   const target = window.open("", "_blank");
   if (!target) throw new Error("Allow popups to open and save your PDF report.");
   target.opener = null;
-  target.document.title = "Preparing CinnAI report";
-  target.document.body.textContent = "Preparing your report…";
+  target.document.title = t("Preparing CinnAI report");
+  target.document.body.textContent = t("Preparing your report…");
   return {
     cancel() {
       target.close();

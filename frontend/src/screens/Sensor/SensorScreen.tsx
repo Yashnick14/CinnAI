@@ -1,7 +1,12 @@
-import { CloudSensorService } from "../../services/cloudSensor";
+import { Pressable, ActivityIndicator } from "../../components/LocalizedNative";
+import { TextInput } from "../../components/LocalizedInput";
+import { CloudDevices, CloudSensorService } from "../../services/cloudSensor";
 import { useDesktopLayout } from "../../hooks/useDesktopLayout";
-import { useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { useAuth } from "../../context/AuthContext";
+import { cloudRequest } from "../../services/cloudApi";
+import { View } from "react-native";
 import { Text } from "../../components/AppText";
 import {
   Body,
@@ -32,6 +37,40 @@ export function SensorScreen() {
   const cloud = BLE.mode === "cloud";
   const [pairCode, setPairCode] = useState("");
   const wifi = BLE.mode === "wifi" || cloud;
+  const { user } = useAuth();
+  const [pairing, setPairing] = useState<{ owner: string; paired: boolean } | null>(
+    null,
+  );
+  const [pairingVersion, setPairingVersion] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      const owner = user?.uid;
+      if (cloud && owner)
+        void cloudRequest("/devices", {}, owner)
+          .then((raw) => {
+            const devices = CloudDevices.parse(raw);
+            if (active) setPairing({ owner, paired: devices.some((d) => !d.revoked) });
+          })
+          .catch(() => {
+            if (active) setPairing(null);
+          });
+      return () => {
+        active = false;
+      };
+    }, [cloud, user?.uid, pairingVersion]),
+  );
+  const paired =
+    !!sensor.device ||
+    sensor.devices.length > 0 ||
+    (pairing?.owner === user?.uid && pairing?.paired === true);
+  const unavailable =
+    !busy &&
+    (!!sensor.stale ||
+      !!sensor.error ||
+      ["not_found", "connection_lost", "error"].includes(sensor.state) ||
+      (sensor.state === "connected" && sensor.medianAdc == null && !sensor.isMock));
+  const live = sensor.state === "connected" && !unavailable;
 
   /** Run a sensor operation and surface its error in the screen. */
   async function action(operation: () => Promise<void>) {
@@ -53,7 +92,6 @@ export function SensorScreen() {
         }}
       >
         <Heading title="Moisture Sensor" />
-        <StatusBadge label="ESP32 IoT" tone="blue" />
       </View>
       <View
         style={{
@@ -75,10 +113,10 @@ export function SensorScreen() {
               accessibilityRole="button"
               accessibilityLabel={wifi ? "Find Wi-Fi Sensor" : "Scan for Sensor"}
               accessibilityState={{
-                disabled: busy || sensor.state === "connected",
+                disabled: busy || live,
                 busy,
               }}
-              disabled={busy || sensor.state === "connected"}
+              disabled={busy || live}
               onPress={() => void action(sensor.scan)}
               style={{
                 backgroundColor: theme.blueBg,
@@ -106,13 +144,15 @@ export function SensorScreen() {
                   ? sensor.isMock
                     ? "Opening sample sensor…"
                     : "Connecting to Moisture Sensor…"
-                  : sensor.state === "connected"
-                    ? "Moisture probe connected"
-                    : "Connect your moisture probe"}
+                  : unavailable
+                    ? "No sensor available"
+                    : live
+                      ? "Moisture probe connected"
+                      : "Connect your moisture probe"}
             </Body>
           </Card>
           {sensor.isMock && <DemoNotice />}
-          {cloud && (
+          {cloud && !paired && pairing?.owner === user?.uid && (
             <Card>
               <Label>Pair moisture device</Label>
               <Body>
@@ -142,30 +182,15 @@ export function SensorScreen() {
                     if (sensorService instanceof CloudSensorService) {
                       await sensorService.pair(pairCode);
                       setPairCode("");
+                      setPairingVersion((v) => v + 1);
                     }
                   })
                 }
               />
-              {sensor.device && (
-                <>
-                  <Button
-                    title="Unpair Device"
-                    secondary
-                    onPress={() =>
-                      void action(async () => {
-                        if (sensorService instanceof CloudSensorService)
-                          await sensorService.unpair();
-                      })
-                    }
-                  />
-                </>
-              )}
             </Card>
           )}
-          {(sensor.error || error) && (
-            <WarningMessage text={sensor.error ?? error} error />
-          )}
-          {sensor.state === "connected" && sensor.device && (
+          {!!error && <WarningMessage text={error} error />}
+          {live && sensor.device && (
             <Card>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                 <Icon name={wifi ? "wifi" : "bluetooth"} color={theme.blue} size={20} />
@@ -183,7 +208,8 @@ export function SensorScreen() {
               </View>
             </Card>
           )}
-          {sensor.state !== "connected" &&
+          {!unavailable &&
+            sensor.state !== "connected" &&
             sensor.devices.map((device) => (
               <Card key={device.id}>
                 <Label>Moisture Sensor</Label>
@@ -222,7 +248,7 @@ export function SensorScreen() {
                 }}
               >
                 <Text style={{ fontSize: 25, fontWeight: "800", color: theme.blue }}>
-                  {sensor.medianAdc ?? "—"}
+                  {live ? (sensor.medianAdc ?? "—") : "—"}
                 </Text>
                 <Text style={{ fontSize: 10, color: theme.muted }}>MEDIAN ADC</Text>
               </View>
@@ -231,20 +257,22 @@ export function SensorScreen() {
               {sensor.isMock ? "Sample moisture" : "Live Median ADC"}
             </Text>
             <Body>
-              {(sensor.isMock ? sensor.moisturePercent : sensor.medianAdc) == null
-                ? "No reading received"
-                : "Latest reading from the connected sensor"}
+              {unavailable
+                ? "No sensor available"
+                : (sensor.isMock ? sensor.moisturePercent : sensor.medianAdc) == null
+                  ? "No reading received"
+                  : "Latest reading from the connected sensor"}
             </Body>
-            {!sensor.isMock && (
+            {!sensor.isMock && live && (
               <>
                 <StatusBadge
                   label={
-                    sensor.stale
-                      ? "Stale reading — waiting for update"
+                    !live
+                      ? "No sensor available"
                       : provisionalLabel(sensor.provisionalStatus, sensor.medianAdc)
                   }
                   tone={
-                    sensor.stale || !sensor.provisionalStatus
+                    !live || !sensor.provisionalStatus
                       ? "neutral"
                       : sensor.provisionalStatus === "PASS"
                         ? "success"
@@ -254,7 +282,7 @@ export function SensorScreen() {
               </>
             )}
           </Card>
-          {sensor.state === "connected" ? (
+          {live ? (
             <Button
               title="Disconnect Sensor"
               color={theme.blue}

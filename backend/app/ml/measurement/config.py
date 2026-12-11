@@ -8,6 +8,7 @@ GUIDE_VERSION = 1
 # MAE 2.167 -> 1.000 mm; MAPE 11.53 -> 5.09%.
 # Not universally validated; requires a larger independent validation set.
 USE_DIAMETER_CALIBRATION = True
+# Subtract 1.5 mm from the raw diameter; clamp at 0 mm and retain the raw value.
 DIAMETER_CALIBRATION_OFFSET_MM = 1.5
 
 
@@ -28,6 +29,9 @@ def diameter_calibration(raw_diameter_mm: float) -> dict:
 
 
 # Map a diameter to the validated grade ranges, retaining exact manual-review boundaries.
+# Active mm ranges: Alba <7; C5 Special [7,10); C5 (10,12); C4 (12,16);
+# M5 (16,18); M4 (18,21); H1 (21,25); H2 (25,32].
+# Exact 10/12/16/18/21/25 mm and values above 32 mm require manual review.
 def diameter_grade(mm: float) -> str:
     if mm < 7.0:
         return "Alba"

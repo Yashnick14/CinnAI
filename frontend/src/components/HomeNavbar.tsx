@@ -1,6 +1,7 @@
+import { Pressable } from "./LocalizedNative";
 import { useAuth } from "../context/AuthContext";
 import { useState } from "react";
-import { Modal, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Modal, StyleSheet, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { BrandLogo } from "./BrandLogo";
@@ -64,7 +65,9 @@ export function HomeNavbar({
         >
           <Pressable accessibilityViewIsModal onPress={() => {}} style={s.card}>
             <Text style={s.title}>Your profile</Text>
-            <Text style={s.guest}>{user?.displayName || user?.email || "Guest"}</Text>
+            <Text translate={false} style={s.guest}>
+              {user?.displayName || user?.email || "Guest"}
+            </Text>
             <Text style={s.body}>
               {user
                 ? "Manage your CinnAI account."

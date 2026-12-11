@@ -1,14 +1,34 @@
-import { AuthProvider } from "./src/context/AuthContext";
+import { LanguageProvider, useLanguage } from "./src/localization/LanguageContext";
+import { LanguageWelcome } from "./src/components/LanguagePicker";
+import { useEffect, useState } from "react";
+import { AuthProvider, useAuth } from "./src/context/AuthContext";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { useAppFonts } from "./src/hooks/useAppFonts";
-import { ActivityIndicator, View, Text } from "react-native";
+import { ActivityIndicator, Linking, View, Text } from "react-native";
 
 /** Compose the root application providers and navigation. */
-export default function App() {
+function AppContent() {
+  const { ready, chosen, resetChoice } = useLanguage();
+  const { user, loading } = useAuth();
+  const [enteredThisVisit, setEnteredThisVisit] = useState(false);
+
+  // Logging out stays on Login; a new signed-out app visit starts with language selection.
+  useEffect(() => {
+    if (user || chosen) setEnteredThisVisit(true);
+  }, [user, chosen]);
+  useEffect(() => {
+    const subscription = Linking.addEventListener("url", () => {
+      if (!loading && !user) {
+        setEnteredThisVisit(false);
+        resetChoice();
+      }
+    });
+    return () => subscription.remove();
+  }, [loading, user, resetChoice]);
   const [loaded, error] = useAppFonts();
-  if (!loaded && !error)
+  if (!ready || loading || (!loaded && !error))
     return (
       <View
         style={{
@@ -19,15 +39,24 @@ export default function App() {
         }}
       >
         <ActivityIndicator color="#845334" />
-        <Text>Loading CinnAI…</Text>
+        <Text>CinnAI</Text>
       </View>
     );
   return (
     <SafeAreaProvider>
       <StatusBar style="auto" />
-      <AuthProvider>
-        <AppNavigator />
-      </AuthProvider>
+      {user || chosen || enteredThisVisit ? <AppNavigator /> : <LanguageWelcome />}
     </SafeAreaProvider>
+  );
+}
+
+/** Restore authentication and language before selecting the initial screen. */
+export default function App() {
+  return (
+    <LanguageProvider>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }

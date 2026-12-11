@@ -101,6 +101,7 @@ class VisualModelService:
     # Process detector crops, skip unusable extractions and aggregate the exact ordered RF features.
     def extract_image_features(self, image):
         # Cell 92: all returned boxes, no area/aspect filter, no IoU override.
+        # Detector inference uses a 640-pixel target size and minimum confidence 0.25 (25%).
         results = self.detector.predict(
             source=image,
             imgsz=640,

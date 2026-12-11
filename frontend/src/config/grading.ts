@@ -8,6 +8,7 @@ export const SUPPORTED_GRADES = [
   "M4",
   "M5",
 ] as const;
+// Sri Lankan Rs. 10 reference coin: physical diameter 26.4 mm.
 export const REFERENCE_COIN_DIAMETER_MM = 26.4;
 // Legacy reference values; authoritative application grading is performed by the backend.
 export const GRADING_RULES = {

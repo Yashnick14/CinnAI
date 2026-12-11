@@ -1,14 +1,7 @@
+import { Pressable, ActivityIndicator } from "./LocalizedNative";
 import { useDesktopLayout } from "../hooks/useDesktopLayout";
 import { type PropsWithChildren, useRef, useCallback } from "react";
-import {
-  ActivityIndicator,
-  Animated,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from "react-native";
+import { Animated, ScrollView, StyleSheet, View, type ViewStyle } from "react-native";
 import { Text } from "./AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { theme } from "../config/theme";
@@ -72,8 +65,15 @@ export function Card({ children, style }: PropsWithChildren<{ style?: ViewStyle 
 
 /* ─── Body / Label ──────────────────────────────────────────────────── */
 
-export function Body({ children }: PropsWithChildren) {
-  return <Text style={s.body}>{children}</Text>;
+export function Body({
+  children,
+  translate = true,
+}: PropsWithChildren<{ translate?: boolean }>) {
+  return (
+    <Text translate={translate} style={s.body}>
+      {children}
+    </Text>
+  );
 }
 
 /** Render a compact label using the shared typography. */
@@ -231,11 +231,21 @@ export function DemoNotice() {
 
 /* ─── Row ───────────────────────────────────────────────────────────── */
 
-export function Row({ label, value }: { label: string; value: string }) {
+export function Row({
+  label,
+  value,
+  translateValue = true,
+}: {
+  label: string;
+  value: string;
+  translateValue?: boolean;
+}) {
   return (
     <View style={s.row}>
       <Text style={s.rowLabel}>{label}</Text>
-      <Text style={s.rowValue}>{value}</Text>
+      <Text translate={translateValue} style={s.rowValue}>
+        {value}
+      </Text>
     </View>
   );
 }

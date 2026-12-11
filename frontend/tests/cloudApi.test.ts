@@ -33,7 +33,7 @@ it("rejects unauthenticated requests without accessing network", async () => {
   state.user = null;
   const f = vi.fn();
   vi.stubGlobal("fetch", f);
-  await expect(cloudRequest("/history")).rejects.toThrow("Sign in");
+  await expect(cloudRequest("/history")).rejects.toThrow("Login required");
   expect(f).not.toHaveBeenCalled();
 });
 it("does not return old-account data after a sign-out during request", async () => {
@@ -67,7 +67,7 @@ it("hides backend error details", async () => {
     vi.fn(async () => new Response("private diagnostic", { status: 503 })),
   );
   await expect(cloudRequest("/history")).rejects.toThrow(
-    "Cloud storage is not available yet",
+    "This service is unavailable right now",
   );
 });
 
@@ -84,7 +84,7 @@ it.each([413, 422, 403])(
     await expect(
       cloudRequest("/admin/report-settings", { method: "PUT" }),
     ).rejects.toThrow(
-      status === 413 ? "10 MB" : status === 422 ? "backend" : "administrator",
+      status === 413 ? "10 MB" : status === 422 ? "entered details" : "administrator",
     );
   },
 );

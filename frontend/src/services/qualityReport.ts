@@ -1,3 +1,4 @@
+import { translate, localeFor, type Language } from "../localization/translate";
 import { ReportSettingsSchema, type ReportSettings } from "../config/reportSettings";
 import { SUPPORTED_GRADES } from "../config/grading";
 import { ADC_UNTOUCHED_THRESHOLD } from "../config/ble";
@@ -42,6 +43,7 @@ export function reportRange(
   now = new Date(),
   from = "",
   to = "",
+  language: Language = "en",
 ): ReportRange {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const start = period === "custom" ? calendarDate(from) : new Date(today);
@@ -55,7 +57,7 @@ export function reportRange(
   const end = new Date(last);
   end.setDate(end.getDate() + 1);
   const format = (date: Date) =>
-    date.toLocaleDateString(undefined, {
+    date.toLocaleDateString(localeFor(language), {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -63,15 +65,15 @@ export function reportRange(
   return { start, end, label: `${format(start)} - ${format(last)}` };
 }
 
-/** Aggregate saved real assessments without deriving moisture percentages from ADC. */
-export function summarizeQuality(
+/** Apply the same eligibility rules to PDF summaries and CSV rows. */
+export function selectQualityRecords(
   records: GradingResult[],
   range: ReportRange,
   generatedAt = new Date(),
   includeNonExportQuality = true,
 ) {
   const unique = new Map(records.map((record) => [record.id, record]));
-  const selected = [...unique.values()].filter((record) => {
+  return [...unique.values()].filter((record) => {
     const at = Date.parse(record.timestamp);
     return (
       (includeNonExportQuality ||
@@ -92,6 +94,21 @@ export function summarizeQuality(
       at <= +generatedAt
     );
   });
+}
+
+/** Aggregate saved real assessments without deriving moisture percentages from ADC. */
+export function summarizeQuality(
+  records: GradingResult[],
+  range: ReportRange,
+  generatedAt = new Date(),
+  includeNonExportQuality = true,
+) {
+  const selected = selectQualityRecords(
+    records,
+    range,
+    generatedAt,
+    includeNonExportQuality,
+  );
   const average = (values: number[]) =>
     values.length
       ? values.reduce((sum, value) => sum + value, 0) / values.length
@@ -154,7 +171,11 @@ export function qualityReportHtml(
   account: string,
   generatedAt = new Date(),
   settings?: ReportSettings,
+  language: Language = "en",
+  batch = "",
 ) {
+  const t = (text: string) => translate(text, language);
+  const labelText = (text: string) => escapeReportText(t(text));
   const branding = settings ? ReportSettingsSchema.parse(settings) : undefined;
   const report = summarizeQuality(
     records,
@@ -164,7 +185,7 @@ export function qualityReportHtml(
   );
   const logo =
     branding?.show_logo && branding.logo_data_url
-      ? `<td class="logo-cell"><img alt="Company logo" src="${branding.logo_data_url}"></td>`
+      ? `<td class="logo-cell"><img alt="${labelText("Company logo")}" src="${branding.logo_data_url}"></td>`
       : "";
   const details: [string, string][] = [];
   if (branding) {
@@ -182,14 +203,15 @@ export function qualityReportHtml(
     [
       "Records",
       branding?.include_non_export_quality
-        ? "All saved assessments"
-        : "Moisture-compliant graded assessments",
+        ? t("All saved assessments")
+        : t("Moisture-compliant graded assessments"),
     ],
     ["Report period", range.label],
     ["Prepared for", account],
-    ["Generated", generatedAt.toLocaleString()],
+    ["Generated", generatedAt.toLocaleString(localeFor(language))],
     ["Time zone", Intl.DateTimeFormat().resolvedOptions().timeZone],
   );
+  if (batch.trim()) details.push(["Batch", batch.trim()]);
   const detailRows = [];
   for (let i = 0; i < details.length; i += 2) {
     detailRows.push(
@@ -197,7 +219,7 @@ export function qualityReportHtml(
         .slice(i, i + 2)
         .map(
           ([label, value]) =>
-            `<td><strong>${escapeReportText(label)}:</strong> <span>${escapeReportText(value)}</span></td>`,
+            `<td><strong>${labelText(label)}:</strong> <span>${escapeReportText(value)}</span></td>`,
         )
         .join("")}${i + 1 === details.length ? "<td></td>" : ""}</tr>`,
     );
@@ -205,7 +227,7 @@ export function qualityReportHtml(
   const rows = report.rows
     .map(
       (row) =>
-        `<tr><td>${escapeReportText(row.grade)}</td><td>${row.assessments}</td><td>${row.quills}</td><td>${row.pass}</td><td>${row.fail}</td><td>${row.unavailable}</td></tr>`,
+        `<tr><td>${labelText(row.grade)}</td><td>${row.assessments}</td><td>${row.quills}</td><td>${row.pass}</td><td>${row.fail}</td><td>${row.unavailable}</td></tr>`,
     )
     .join("");
   const totals = report.rows.reduce(
@@ -218,7 +240,7 @@ export function qualityReportHtml(
     }),
     { assessments: 0, quills: 0, pass: 0, fail: 0, unavailable: 0 },
   );
-  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>CinnAI Quality Report</title><style>
+  return `<!DOCTYPE html><html lang="${language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${labelText("CinnAI Quality Report")}</title><style>
   @page {size:A4; margin:16mm;}
   *{box-sizing:border-box} body{font-family:Arial,sans-serif;color:#29221d;font-size:11px;line-height:1.45;margin:0}
   table{width:100%;border-collapse:collapse;table-layout:fixed} td,th{border:1px solid #d8cfc5;padding:8px;overflow-wrap:anywhere}
@@ -234,11 +256,11 @@ export function qualityReportHtml(
   thead{display:table-header-group} tr{break-inside:avoid}.section{break-inside:avoid}
   .note,footer{font-size:9px;color:#72685e;line-height:1.5}.note{margin:8px 0}footer{border-top:2px solid #80502f;margin-top:20px;padding-top:9px}
   </style></head><body>
-  <header class="heading"><table class="masthead"><tr>${logo}<td><h1>Quality report</h1><div class="subtitle">Cinnamon quill grading</div></td></tr></table>
+  <header class="heading"><table class="masthead"><tr>${logo}<td><h1>${labelText("Quality report")}</h1><div class="subtitle">${labelText("Cinnamon quill grading")}</div></td></tr></table>
   <table class="details">${detailRows.join("")}</table></header>
-  <section class="section"><h2>Assessment summary</h2><table class="summary"><thead><tr><th>Saved assessments</th><th>Quills in graded records</th><th>Manual reviews</th><th>Unassigned assessments</th></tr></thead><tbody><tr><td>${report.assessments}</td><td>${report.quills}</td><td>${report.manualReviews}</td><td>${report.unassigned}</td></tr></tbody></table></section>
-  ${report.assessments ? "" : "<p>No saved assessments in this period.</p>"}
-  <section class="section"><h2>Grade distribution &amp; moisture</h2><table class="grades"><thead><tr><th rowspan="2">Grade</th><th rowspan="2">Assessments</th><th rowspan="2">Detected quills</th><th colspan="3">Moisture</th></tr><tr><th>Comply</th><th>Non-comply</th><th>Unavailable</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total</td><td>${totals.assessments}</td><td>${totals.quills}</td><td>${totals.pass}</td><td>${totals.fail}</td><td>${totals.unavailable}</td></tr></tfoot></table></section>
-  <p class="note">Moisture columns count assessments by their saved application result. Comply and Non-comply reflect the configured sensor threshold, not a laboratory measurement or certification. Missing and untouched readings are listed as Unavailable.</p>
-  <footer>Includes saved database assessments for the selected graders within the selected dates, through generation time. Grades reflect the saved final assessment, including recorded manual reviews.</footer></body></html>`;
+  <section class="section"><h2>${labelText("Assessment summary")}</h2><table class="summary"><thead><tr><th>${labelText("Saved assessments")}</th><th>${labelText("Quills in graded records")}</th><th>${labelText("Manual reviews")}</th><th>${labelText("Unassigned assessments")}</th></tr></thead><tbody><tr><td>${report.assessments}</td><td>${report.quills}</td><td>${report.manualReviews}</td><td>${report.unassigned}</td></tr></tbody></table></section>
+  ${report.assessments ? "" : `<p>${labelText("No saved assessments in this period.")}</p>`}
+  <section class="section"><h2>${labelText("Grade distribution & moisture")}</h2><table class="grades"><thead><tr><th rowspan="2">${labelText("Grade")}</th><th rowspan="2">${labelText("Assessments")}</th><th rowspan="2">${labelText("Detected quills")}</th><th colspan="3">${labelText("Moisture")}</th></tr><tr><th>${labelText("Comply")}</th><th>${labelText("Non-comply")}</th><th>${labelText("Unavailable")}</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>${labelText("Total")}</td><td>${totals.assessments}</td><td>${totals.quills}</td><td>${totals.pass}</td><td>${totals.fail}</td><td>${totals.unavailable}</td></tr></tfoot></table></section>
+  <p class="note">${labelText("Moisture columns count assessments by their saved application result. Comply and Non-comply reflect the configured sensor threshold, not a laboratory measurement or certification. Missing and untouched readings are listed as Unavailable.")}</p>
+  <footer>${labelText("Includes saved database assessments for the selected graders within the selected dates, through generation time. Grades reflect the saved final assessment, including recorded manual reviews.")}</footer></body></html>`;
 }

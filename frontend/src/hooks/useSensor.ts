@@ -1,3 +1,4 @@
+import { hasLiveSensorReading } from "../utils/sensorAvailability";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { sensorService } from "../services/ble";
 import { BLE } from "../config/ble";
@@ -18,10 +19,11 @@ export function useSensor() {
   const stale =
     !sensor.isMock &&
     sensor.medianAdc != null &&
-    (age > BLE.readingFreshnessMs || age < -1000);
+    (sensor.stale === true || age > BLE.readingFreshnessMs || age < -1000);
   return {
     ...sensor,
     stale,
+    available: hasLiveSensorReading(sensor, now),
 
     /** Discover available sensors using the configured service implementation. */
     scan: () => sensorService.scan(),

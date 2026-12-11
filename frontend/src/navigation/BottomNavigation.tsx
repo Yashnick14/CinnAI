@@ -1,5 +1,6 @@
+import { Pressable } from "../components/LocalizedNative";
 import { useRef, useEffect, useCallback } from "react";
-import { Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, StyleSheet, View } from "react-native";
 import { Text } from "../components/AppText";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon, type IconName } from "../components/Icon";

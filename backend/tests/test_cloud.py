@@ -26,9 +26,17 @@ def cloud(monkeypatch):
     )
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
+    undo_spec = importlib.util.spec_from_file_location("undo_migration", "migrations/versions/0004_history_undo.py")
+    undo_migration = importlib.util.module_from_spec(undo_spec)
+    undo_spec.loader.exec_module(undo_migration)
+    batch_spec = importlib.util.spec_from_file_location("batch_migration", "migrations/versions/0005_managed_batches.py")
+    batch_migration = importlib.util.module_from_spec(batch_spec)
+    batch_spec.loader.exec_module(batch_migration)
     with engine.begin() as connection:
         with Operations.context(MigrationContext.configure(connection)):
             migration.upgrade()
+            undo_migration.upgrade()
+            batch_migration.upgrade()
     app = FastAPI()
     app.include_router(router)
 
@@ -50,6 +58,8 @@ def cloud(monkeypatch):
     yield TestClient(app), engine
     with engine.begin() as connection:
         with Operations.context(MigrationContext.configure(connection)):
+            batch_migration.downgrade()
+            undo_migration.downgrade()
             migration.downgrade()
         assert not inspect(connection).get_table_names()
 
@@ -313,6 +323,12 @@ def test_real_postgresql_migration_crud_if_configured(monkeypatch):
     )
     migration = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(migration)
+    undo_spec = importlib.util.spec_from_file_location("undo_migration", "migrations/versions/0004_history_undo.py")
+    undo_migration = importlib.util.module_from_spec(undo_spec)
+    undo_spec.loader.exec_module(undo_migration)
+    batch_spec = importlib.util.spec_from_file_location("batch_migration", "migrations/versions/0005_managed_batches.py")
+    batch_migration = importlib.util.module_from_spec(batch_spec)
+    batch_spec.loader.exec_module(batch_migration)
     with engine.connect() as connection:
         try:
             connection.execute(text(f'CREATE SCHEMA "{schema}"'))
@@ -320,6 +336,8 @@ def test_real_postgresql_migration_crud_if_configured(monkeypatch):
             connection.commit()
             with Operations.context(MigrationContext.configure(connection)):
                 migration.upgrade()
+                undo_migration.upgrade()
+                batch_migration.upgrade()
             connection.commit()
             with Session(bind=connection) as s:
                 d = Device(
@@ -369,6 +387,8 @@ def test_real_postgresql_migration_crud_if_configured(monkeypatch):
                 assert s.get(History, ("pg-alice", record_id)) is None
                 assert s.get(History, ("pg-bob", record_id)) is not None
             with Operations.context(MigrationContext.configure(connection)):
+                batch_migration.downgrade()
+                undo_migration.downgrade()
                 migration.downgrade()
             connection.commit()
             assert inspect(connection).get_table_names(schema=schema) == []
@@ -388,3 +408,40 @@ def test_cloud_json_body_limit():
     assert (
         TestClient(app).post("/cloud/history", content=b"x" * 131073).status_code == 413
     )
+
+
+def test_graders_cannot_assign_batch_metadata(cloud):
+    c, _ = cloud
+    for batch in ["B1", "a" * 81, 42]:
+        response = c.post("/cloud/history", headers=headers("alice"), json={"record": {"id": str(uuid4()), "batchId": batch}})
+        assert response.status_code == 422
+    assert c.post("/cloud/history", headers=headers("alice"), json={"record": {"id": str(uuid4())}}).status_code == 200
+
+
+def test_undo_owner_scope_expiry_and_idempotency(cloud, monkeypatch):
+    from app.cloud import routes
+    c, engine = cloud
+    start = now()
+    monkeypatch.setattr(routes, "now", lambda: start)
+    record_id = str(uuid4())
+    record = {"id": record_id, "finalGrade": "M4"}
+    c.post("/cloud/history", headers=headers("alice"), json={"record": record})
+    delete = f"/cloud/history/{record_id}/delete"
+    restore = f"/cloud/history/{record_id}/restore"
+    assert c.post(delete, headers=headers("alice")).status_code == 200
+    assert c.get("/cloud/history", headers=headers("alice")).json() == [{"id": record_id, "_deleted": True}]
+    assert c.post(restore, headers=headers("bob")).status_code == 404
+    monkeypatch.setattr(routes, "now", lambda: start + timedelta(seconds=9))
+    assert c.post(restore, headers=headers("alice")).json() == record
+    assert c.post(restore, headers=headers("alice")).json() == record
+    assert c.post(delete, headers=headers("alice")).status_code == 200
+    # Repeated deletion does not restart the original undo deadline.
+    monkeypatch.setattr(routes, "now", lambda: start + timedelta(seconds=18))
+    c.post(delete, headers=headers("alice"))
+    monkeypatch.setattr(routes, "now", lambda: start + timedelta(seconds=19))
+    assert c.post(restore, headers=headers("alice")).status_code == 409
+    with Session(engine) as session:
+        assert session.get(History, ("alice", record_id)).deleted
+    missing = str(uuid4())
+    c.post(f"/cloud/history/{missing}/delete", headers=headers("alice"))
+    assert c.post(f"/cloud/history/{missing}/restore", headers=headers("alice")).status_code == 404

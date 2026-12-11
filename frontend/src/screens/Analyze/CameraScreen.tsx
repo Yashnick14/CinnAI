@@ -1,5 +1,6 @@
+import { Pressable, ActivityIndicator } from "../../components/LocalizedNative";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, View, Platform } from "react-native";
+import { StyleSheet, View, Platform } from "react-native";
 import { Text } from "../../components/AppText";
 import { CameraView } from "expo-camera";
 import { useDeviceCamera } from "../../hooks/useDeviceCamera";

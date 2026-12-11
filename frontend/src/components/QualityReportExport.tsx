@@ -1,6 +1,13 @@
+import { qualityCsv } from "../services/qualityCsv";
+import { exportCsv } from "../services/exportCsv";
+import { cloudRequest } from "../services/cloudApi";
+import { z } from "zod";
+import { useLanguage } from "../localization/LanguageContext";
+import { Pressable } from "./LocalizedNative";
+import { TextInput } from "./LocalizedInput";
 import { loadReportSettings, type ReportSettings } from "../services/reportSettings";
 import { useRef, useState } from "react";
-import { Platform, Pressable, TextInput, View } from "react-native";
+import { Platform, View } from "react-native";
 import { Text } from "./AppText";
 import { Body, Button, Card, Label, WarningMessage } from "./ui";
 import { theme } from "../config/theme";
@@ -26,6 +33,8 @@ export function QualityReportExport({
   unavailable,
   reportUser = "",
   reportLabel,
+  reportBatch = "",
+  reportBatchName = "",
 }: {
   records: GradingResult[];
   settings: ReportSettings | null;
@@ -33,8 +42,11 @@ export function QualityReportExport({
   unavailable: boolean;
   reportUser?: string;
   reportLabel?: string;
+  reportBatch?: string;
+  reportBatchName?: string;
 }) {
   const { user } = useAuth();
+  const { language, t } = useLanguage();
   const [period, setPeriod] = useState<ReportPeriod>("day");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -47,8 +59,8 @@ export function QualityReportExport({
       const now = new Date();
       if (
         !summarizeQuality(
-          records,
-          reportRange(period, now, from, to),
+          records.filter((r) => !reportBatch || r.batchId === reportBatch),
+          reportRange(period, now, from, to, language),
           now,
           settings.include_non_export_quality,
         ).assessments
@@ -58,7 +70,7 @@ export function QualityReportExport({
       reportMessage = errorMessage(e);
     }
   }
-  async function generate() {
+  async function generate(format: "pdf" | "csv" = "pdf") {
     if (lock.current || loading || unavailable || !settings || reportMessage) return;
     lock.current = true;
     setBusy(true);
@@ -69,14 +81,17 @@ export function QualityReportExport({
       if (!owner || firebaseAuth().currentUser?.uid !== owner)
         throw new Error("Sign in to generate your report.");
       const generatedAt = new Date();
-      const range = reportRange(period, generatedAt, from, to);
-      destination = prepareReportExport();
-      const [records, settings] = await Promise.all([
+      const range = reportRange(period, generatedAt, from, to, language);
+      if (format === "pdf") destination = prepareReportExport(language);
+      const [fetchedRecords, settings] = await Promise.all([
         adminReportRecords(reportUser, owner),
         loadReportSettings(owner),
       ]);
       if (firebaseAuth().currentUser?.uid !== owner)
         throw new Error("Account changed. Please try again.");
+      const records = fetchedRecords.filter(
+        (r) => !reportBatch || r.batchId === reportBatch,
+      );
       if (
         !summarizeQuality(
           records,
@@ -86,13 +101,32 @@ export function QualityReportExport({
         ).assessments
       )
         throw new Error("No records found");
-      await destination.exportHtml(
+      if (format === "csv") {
+        const people = z
+          .array(z.object({ uid: z.string(), name: z.string() }))
+          .parse(await cloudRequest("/admin/report-users", {}, owner));
+        if (firebaseAuth().currentUser?.uid !== owner)
+          throw new Error("Account changed. Please try again.");
+        await exportCsv(
+          qualityCsv(
+            records,
+            Object.fromEntries(people.map((p) => [p.uid, p.name])),
+            range,
+            generatedAt,
+            settings.include_non_export_quality,
+          ),
+        );
+        return;
+      }
+      await destination!.exportHtml(
         qualityReportHtml(
           records,
           range,
-          `${user.displayName || user.email || "Administrator"} · ${reportLabel || "All graders"}`,
+          `${user.displayName || user.email || t("Administrator")} · ${(reportUser ? reportLabel : t("All graders")) || t("All graders")}`,
           generatedAt,
           settings,
+          language,
+          reportBatchName,
         ),
       );
     } catch (e) {
@@ -106,6 +140,7 @@ export function QualityReportExport({
   return (
     <Card style={{ gap: 14 }}>
       <Label>Quality Report</Label>
+
       <View style={{ flexDirection: "row", gap: 4 }}>
         {(
           [
@@ -187,13 +222,22 @@ export function QualityReportExport({
           {reportMessage}
         </Text>
       ) : (
-        <Button
-          title="Generate PDF report"
-          icon="history"
-          busy={busy}
-          disabled={busy}
-          onPress={() => void generate()}
-        />
+        <>
+          <Button
+            title="Generate PDF report"
+            icon="history"
+            busy={busy}
+            disabled={busy}
+            onPress={() => void generate()}
+          />
+          <Button
+            title="Export CSV"
+            secondary
+            busy={busy}
+            disabled={busy}
+            onPress={() => void generate("csv")}
+          />
+        </>
       )}
       {!loading &&
         !unavailable &&

@@ -274,6 +274,7 @@ def extract_surface_features(crop, mask):
 
     mad = np.median(np.abs(foreground_pixels.astype(float) - intensity_median))
 
+    # Dark anomaly cutoff: foreground median intensity minus 1.5 times its MAD.
     dark_threshold = intensity_median - 1.5 * mad
 
     dark_anomaly_ratio = np.mean(foreground_pixels < dark_threshold)

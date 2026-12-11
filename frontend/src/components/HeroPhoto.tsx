@@ -1,5 +1,6 @@
+import { Image } from "./LocalizedNative";
 import type { PropsWithChildren } from "react";
-import { Image, View, type StyleProp, type ViewStyle } from "react-native";
+import { View, type StyleProp, type ViewStyle } from "react-native";
 
 // Explicit dimensions prevent the web image's intrinsic size from escaping its container.
 export function HeroPhoto({

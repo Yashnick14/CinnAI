@@ -20,6 +20,7 @@ export interface CaptureGeometry {
 }
 // Relative to CameraView only, never the whole screen. Coin is square in pixels.
 export function captureGuides(view: Viewport) {
+  // Coin guide side: smaller of 32% preview width and 30% height; quill guide: 36% x 84%.
   const side = Math.min(view.width * 0.32, view.height * 0.3);
   return {
     coin: {
@@ -38,6 +39,7 @@ export function captureGeometry(
   width: number,
   height: number,
 ): CaptureGeometry {
+  // Reject preview/photo aspect-ratio mismatch greater than 2% before mapping the guides.
   if (
     ![view.width, view.height, width, height].every(Number.isFinite) ||
     Math.min(view.width, view.height, width, height) <= 0 ||

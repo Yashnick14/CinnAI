@@ -50,8 +50,14 @@ export function filterHistory(
       (filter === "All Grades" ||
         (filter === "Today" ? isToday(r.timestamp) : r.finalGrade === filter)) &&
       (!query ||
-        [r.id, recordLabel(r.id), r.finalGrade, r.visualPrediction, r.finalStatus].some(
-          (value) => value?.toLowerCase().includes(query),
-        )),
+        [
+          r.id,
+          recordLabel(r.id),
+          r.batchName,
+          r.batchId,
+          r.finalGrade,
+          r.visualPrediction,
+          r.finalStatus,
+        ].some((value) => value?.toLowerCase().includes(query))),
   );
 }

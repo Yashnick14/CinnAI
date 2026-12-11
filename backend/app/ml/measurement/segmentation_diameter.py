@@ -29,6 +29,7 @@ def refine_quill_mask(mask):
         raise ValueError("Quill mask contains no foreground pixels.")
     largest = 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))
     component = (labels == largest).astype(np.uint8)
+    # Apply one 3x3 morphological opening after retaining the largest connected component.
     refined = cv2.morphologyEx(
         component, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8), iterations=1
     )
@@ -48,6 +49,7 @@ def central_widths(mask):
     y_min, y_max = int(ys.min()), int(ys.max())
     # Explicit integer convention: height=max-min; floor endpoints; end-exclusive.
     height = y_max - y_min
+    # Measure rows from 30% up to (excluding) 70% of the mask bounding-box height.
     band_start = int(y_min + 0.30 * height)
     band_end = int(y_min + 0.70 * height)
     rows = []
@@ -61,6 +63,7 @@ def central_widths(mask):
     median = float(np.median(widths))
     mad = float(np.median(np.abs(widths - median)))
     keep = (
+        # Keep widths within 2.5 median absolute deviations; the zero-MAD branch retains all rows.
         np.abs(widths - median) <= 2.5 * mad
         if mad > 0
         else np.ones(len(widths), dtype=bool)

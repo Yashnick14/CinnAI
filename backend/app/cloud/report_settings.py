@@ -7,6 +7,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 from pydantic import BaseModel, Field, ConfigDict, StrictBool, field_validator
 
 
+# Decoded logo limit: 10 MiB (10,485,760 bytes); data-URL limit accounts for base64 expansion.
 MAX_LOGO_BYTES = 10 * 1024 * 1024
 MAX_LOGO_DATA_URL_LENGTH = 4 * ((MAX_LOGO_BYTES + 2) // 3) + len("data:image/jpeg;base64,")
 

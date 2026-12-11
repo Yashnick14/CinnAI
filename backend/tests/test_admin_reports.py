@@ -28,7 +28,7 @@ def test_admin_reports_guard_and_filters():
         assert report_records("admin", s, "grader", 0, 100)[0]["user_uid"] == "grader"
         assert report_records("admin", s, "admin", 0, 100) == []
         for route in router.routes:
-            if route.path.startswith("/cloud/admin/"):
+            if getattr(route, "path", "").startswith("/cloud/admin/"):
                 assert any(dep.call is admin_uid for dep in route.dependant.dependencies)
 
 

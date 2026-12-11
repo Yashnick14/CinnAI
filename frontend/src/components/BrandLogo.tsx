@@ -1,4 +1,4 @@
-import { Image, Pressable } from "react-native";
+import { Pressable, Image } from "./LocalizedNative";
 import { useNavigation, type NavigationProp } from "@react-navigation/native";
 import { useAuth } from "../context/AuthContext";
 import type { RootStackParamList } from "../types/navigation";

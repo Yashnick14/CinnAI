@@ -1,7 +1,10 @@
+import { useLanguage } from "../../localization/LanguageContext";
+import { localeFor } from "../../localization/translate";
+import { TextInput } from "../../components/LocalizedInput";
 import { requestPasswordReset } from "../../services/passwordReset";
 import { useDesktopLayout } from "../../hooks/useDesktopLayout";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { View, TextInput } from "react-native";
+import { View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import { signOut } from "firebase/auth";
 import { useAuth } from "../../context/AuthContext";
@@ -25,6 +28,7 @@ import type { GradingResult } from "../../types/grading";
 
 /** Present the signed-in profile and grading activity summary. */
 export function AccountScreen() {
+  const { language } = useLanguage();
   const desktop = useDesktopLayout();
   const { user, updateUsername } = useAuth();
   const [editing, setEditing] = useState(false);
@@ -108,6 +112,7 @@ export function AccountScreen() {
     setError("");
     setMessage("");
     try {
+      firebaseAuth().languageCode = language;
       await requestPasswordReset(user.email);
       setResetSent(true);
       setMessage("Password reset email sent. Check your inbox.");
@@ -133,7 +138,7 @@ export function AccountScreen() {
   const created = user?.metadata.creationTime;
   const memberSince =
     created && Number.isFinite(Date.parse(created))
-      ? new Date(created).toLocaleDateString(undefined, {
+      ? new Date(created).toLocaleDateString(localeFor(language), {
           month: "long",
           year: "numeric",
         })
@@ -179,6 +184,7 @@ export function AccountScreen() {
                 </Text>
               </View>
               <Text
+                translate={false}
                 style={{
                   fontSize: 22,
                   fontWeight: "700",
@@ -256,7 +262,11 @@ export function AccountScreen() {
           {!!error && <WarningMessage text={error} error />}
           <Card style={{ gap: 14 }}>
             <Label>Account & security</Label>
-            <Row label="Email address" value={user?.email ?? "—"} />
+            <Row
+              translateValue={false}
+              label="Email address"
+              value={user?.email ?? "—"}
+            />
             <Row
               label="Sign-in method"
               value={

@@ -1,9 +1,9 @@
+import { Pressable } from "../../components/LocalizedNative";
 import { useCallback, useRef, useEffect, useState } from "react";
 import {
   useWindowDimensions,
   Animated,
   Easing,
-  Pressable,
   ScrollView,
   StyleSheet,
   View,
@@ -276,15 +276,23 @@ export function HomeScreen({ navigation }: ScreenProps<"Home">) {
           <View style={styles.sensorIcon}>
             <Icon
               name="wifi"
-              color={sensor.state === "connected" ? theme.blue : theme.muted}
+              color={sensor.available ? theme.blue : theme.muted}
               size={16}
             />
           </View>
           <Text style={styles.sensorLabel}>Moisture</Text>
           <View style={{ justifyContent: "center", alignSelf: "center" }}>
             <StatusBadge
-              label={`${sensor.isMock ? "Sample data · " : ""}${sensor.state}`}
-              tone={sensor.state === "connected" ? "blue" : "neutral"}
+              label={
+                sensor.available
+                  ? sensor.isMock
+                    ? "Sample data"
+                    : "Connected"
+                  : sensor.state === "scanning" || sensor.state === "connecting"
+                    ? "Connecting"
+                    : "No sensor available"
+              }
+              tone={sensor.available ? "blue" : "neutral"}
             />
           </View>
           <Icon name="chevron" size={14} />

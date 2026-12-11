@@ -9,6 +9,13 @@ const CandidateMap = z.partialRecord(GradeSchema, Probability);
 export const GradingResultSchema = z.object({
   id: z.string().uuid(),
   timestamp: z.string().datetime(),
+  batchId: z
+    .string()
+    .trim()
+    .max(80)
+    .regex(/^[^\x00-\x1f]*$/)
+    .optional(),
+  batchName: z.string().trim().max(80).optional(),
   imageUri: z.string().optional(),
   isMock: z.boolean(),
   source: z.enum(["local_mock", "api_mock", "api"]),

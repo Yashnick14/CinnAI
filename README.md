@@ -403,3 +403,21 @@ They record past runs, not guarantees about the current deployment.
 - [backend/experiments/shadow_v5/REPORT.md](backend/experiments/shadow_v5/REPORT.md)
 - [docs/VALIDATION.md](docs/VALIDATION.md)
 - [infrastructure/jenkins/local/VALIDATION.md](infrastructure/jenkins/local/VALIDATION.md)
+
+
+## App languages
+
+The app offers English, Sinhala and Tamil before sign-in on first launch. The selection is saved locally on the device and can be changed in Settings or on the sign-in screen. Existing account data, grade identifiers, measurements and user-entered names remain unchanged.
+
+UI translations are maintained in `frontend/src/localization/translations.ts`; interpolation preserves names and numerical values. Report labels and date formatting follow the selected language. Unknown messages fall back to their original text. Translation coverage tests verify catalog entries and placeholders, but fluent Sinhala and Tamil review is still required to certify linguistic accuracy.
+
+The assistant API accepts an optional `language` value (`en`, `si` or `ta`, default `en`). Deploy the corresponding backend changes before using Sinhala/Tamil assistant requests against Azure. This controls answer language; it does not change the existing retrieval model or guarantee generated translation accuracy. Existing conversation messages retain their original language.
+
+
+## Batches, undo deletion and CSV exports
+
+- Administrators manage batches under Settings > Batch Management: create, rename and delete. Batch names contain up to 80 printable characters and are unique ignoring case. Graders cannot create or assign batches, including by supplying batch fields to the normal history save API.
+- In History, administrators assign a saved record to a created batch using its selection field. Select Unassigned to remove membership. Renaming preserves membership; deleting a batch keeps its assessments and removes their membership. Main history search includes batch names. The administrator batch selector filters the displayed records and PDF/CSV reports using the stable batch ID.
+- History deletion and Undo use confirmation modals. The backend enforces the 10-second owner-only undo window; opening a confirmation does not extend it. Old deletion markers cannot be restored. PostgreSQL remains the source of truth and deleted records stay out of reports.
+- Admin CSV export uses current admin-authorized records, the selected grader/date/batch filters, and report inclusion rules. Columns include sample ID, UTC timestamp, batch name, grader name, grade, diameter, moisture compliance, review flag and status. CSV formula prefixes are neutralized and UTF-8 preserves Sinhala/Tamil names.
+- Before releasing this backend, review and apply Alembic through `0005_managed_batches` using the migration identity. Revision 0004 adds the undo timestamp; 0005 adds the batch table and nullable history foreign key. Existing free-text batch labels are migrated into managed batches, ignoring case; assessment data is retained. Apply the migration before the new backend image. Neither the app nor release script automatically applies these migrations. No Azure migration or deployment was performed for these changes.

@@ -1,6 +1,9 @@
+import { useLanguage } from "../../localization/LanguageContext";
+import { localeFor } from "../../localization/translate";
+import { ActivityIndicator } from "../../components/LocalizedNative";
 import { moistureLabel } from "../../utils/moistureLabel";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Share, View } from "react-native";
+import { Share, View } from "react-native";
 import { Text } from "../../components/AppText";
 import {
   Body,
@@ -25,6 +28,7 @@ import { CapturedPhoto } from "../../components/CapturedPhoto";
 
 /** Display a saved grading record and its available sharing actions. */
 export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
+  const { language, t } = useLanguage();
   const [result, setResult] = useState<GradingResult>();
   const [error, setError] = useState("");
   const [expanded, setExpanded] = useState(false);
@@ -58,12 +62,12 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
     try {
       await Share.share({
         message: [
-          `${result.isMock ? "SIMULATED â€” " : ""}Cinnamon Grading Record #${recordLabel(result.id)}`,
-          `Date: ${new Date(result.timestamp).toLocaleString()}`,
-          `Grade: ${result.finalGrade ?? "Manual review"}`,
-          `Diameter: ${measurement(result.diameterMm, "mm")}`,
-          `Moisture: ${moistureLabel(result.moistureStatus, result.moistureRawAdc)}`,
-          `Status: ${result.finalStatus.replace(/_/g, " ")}`,
+          `${result.isMock ? "SIMULATED â€” " : ""}${t("Grading Record")} #${recordLabel(result.id)}`,
+          `${t("Date")}: ${new Date(result.timestamp).toLocaleString(localeFor(language))}`,
+          `${t("Grade")}: ${result.finalGrade ?? t("Manual review")}`,
+          `${t("Diameter")}: ${measurement(result.diameterMm, "mm")}`,
+          `${t("Moisture")}: ${t(moistureLabel(result.moistureStatus, result.moistureRawAdc))}`,
+          `${t("Status")}: ${t(result.finalStatus.replace(/_/g, " "))}`,
           ...result.warnings.map((w) =>
             w
               .replace(/\bdemo\b/gi, "sample data")
@@ -127,23 +131,32 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
             }
           />
           <Section title="SAMPLE INFORMATION">
+            {!!result.batchId && (
+              <Row label="Batch" value={result.batchName || result.batchId} translateValue={false} />
+            )}
             <Row label="Sample ID" value={recordLabel(result.id)} />
             <Row
               label="Grading date"
-              value={new Date(result.timestamp).toLocaleDateString()}
+              value={new Date(result.timestamp).toLocaleDateString(localeFor(language))}
             />
             <Row
               label="Grading time"
-              value={new Date(result.timestamp).toLocaleTimeString()}
+              value={new Date(result.timestamp).toLocaleTimeString(localeFor(language))}
             />
           </Section>
           {result.manualReview && (
             <Section title="MANUAL REVIEW">
               <Row label="Grade source" value="Human review" />
-              <Row label="Reviewer" value={result.manualReview.reviewer} />
+              <Row
+                translateValue={false}
+                label="Reviewer"
+                value={result.manualReview.reviewer}
+              />
               <Row
                 label="Reviewed"
-                value={new Date(result.manualReview.reviewedAt).toLocaleString()}
+                value={new Date(result.manualReview.reviewedAt).toLocaleString(
+                  localeFor(language),
+                )}
               />
               <Row label="Original status" value={result.manualReview.originalStatus} />
               <Row
@@ -155,7 +168,9 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
                 value={result.manualReview.originalDiameterGrade ?? "Unavailable"}
               />
               <Body>{result.manualReview.reason}</Body>
-              <Body>{result.manualReview.notes || "No additional notes."}</Body>
+              <Body translate={false}>
+                {result.manualReview.notes || "No additional notes."}
+              </Body>
             </Section>
           )}
           <Section title="CLASSIFICATION DETAILS">
@@ -186,7 +201,9 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
               label="Date"
               value={
                 result.moistureCapturedAt
-                  ? new Date(result.moistureCapturedAt).toLocaleDateString()
+                  ? new Date(result.moistureCapturedAt).toLocaleDateString(
+                      localeFor(language),
+                    )
                   : "Unavailable"
               }
             />
@@ -194,7 +211,9 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
               label="Time"
               value={
                 result.moistureCapturedAt
-                  ? new Date(result.moistureCapturedAt).toLocaleTimeString()
+                  ? new Date(result.moistureCapturedAt).toLocaleTimeString(
+                      localeFor(language),
+                    )
                   : "Unavailable"
               }
             />

@@ -12,6 +12,7 @@
 #include <esp_system.h>
 
 // Successful uploads follow the roughly three-second median-sampling loop.
+// Successful cloud uploads are scheduled 3,000 ms (3 seconds) apart.
 static const unsigned long CLOUD_UPLOAD_INTERVAL_MS = 3000;
 static unsigned long cloudNextAttempt = 0;
 static unsigned long cloudBackoff = 10000;
@@ -37,6 +38,7 @@ int cloudPost(const char *path, const String &payload, bool pairing = false) {
     return -1;
   WiFiClientSecure tls;
   tls.setCACert(CLOUD_ROOT_CA);
+  // TLS handshake, HTTP connection and response waits are each limited to 5 seconds.
   tls.setHandshakeTimeout(5);
   HTTPClient http;
   http.setConnectTimeout(5000);

@@ -135,3 +135,16 @@ it("cancels on screen disposal without adding a late reply", async () => {
   await sent;
   expect(chat.getSnapshot().messages).toHaveLength(1);
 });
+
+it.each(["si", "ta"] as const)(
+  "sends the selected %s answer language without changing the question",
+  async (language) => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => result });
+    vi.stubGlobal("fetch", fetcher);
+    await askAssistant("Why is 19.4 mm classified as M4?", undefined, language);
+    expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toEqual({
+      question: "Why is 19.4 mm classified as M4?",
+      language,
+    });
+  },
+);

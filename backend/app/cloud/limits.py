@@ -6,6 +6,7 @@ from .report_settings import MAX_LOGO_DATA_URL_LENGTH
 
 class CloudBodyLimit:
     # Configure the ASGI wrapper and cloud request-body byte limit.
+    # Default cloud JSON body limit: 131,072 bytes (128 KiB).
     def __init__(self, app, limit=131072):
         self.app, self.limit = app, limit
 
@@ -15,6 +16,7 @@ class CloudBodyLimit:
             return await self.app(scope, receive, send)
         # Only authenticated admin report uploads need room for base64 logo data.
         # Authorization remains enforced by the route; other cloud limits stay unchanged.
+        # Report-settings uploads allow the logo data URL plus 16 KiB of metadata.
         limit = (MAX_LOGO_DATA_URL_LENGTH + 16 * 1024
                  if scope.get("path", "").rstrip("/") == "/cloud/admin/report-settings"
                  and scope.get("method") == "PUT" else self.limit)

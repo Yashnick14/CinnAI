@@ -67,6 +67,15 @@ class Reading(Base):
     )
 
 
+class Batch(Base):
+    """Shared batches managed only by administrators."""
+    __tablename__ = "cloud_batches"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80))
+    name_key: Mapped[str] = mapped_column(String(240), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class History(Base):
     __tablename__ = "cloud_history"
     user_uid: Mapped[str] = mapped_column(
@@ -75,6 +84,8 @@ class History(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
     payload: Mapped[dict] = mapped_column(JSON)
     deleted: Mapped[bool] = mapped_column(default=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    batch_id: Mapped[str | None] = mapped_column(ForeignKey("cloud_batches.id", ondelete="SET NULL"), index=True)
     provenance: Mapped[str] = mapped_column(
         String(32), default="client_saved_assessment"
     )

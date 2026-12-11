@@ -29,7 +29,9 @@ export function SaveAssessment({
     setSaving(true);
     setError("");
     try {
-      await history.save(toHistoryRecord(result, identity.id, identity.timestamp));
+      await history.save({
+        ...toHistoryRecord(result, identity.id, identity.timestamp),
+      });
       setSaved(true);
     } catch {
       setError(

@@ -1,4 +1,3 @@
-import {} from "react-native";
 import { Text } from "./AppText";
 import type { VisualResult } from "../types/visual";
 import { SUPPORTED_GRADES } from "../config/grading";

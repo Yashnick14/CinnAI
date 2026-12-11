@@ -1,5 +1,6 @@
+import { Image, ActivityIndicator } from "./LocalizedNative";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Image, View } from "react-native";
+import { View } from "react-native";
 import { WarningMessage } from "./ui";
 import { resolvePhotoUri } from "../storage/photos";
 

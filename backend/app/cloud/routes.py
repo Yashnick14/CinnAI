@@ -12,6 +12,7 @@ from .auth import user_uid, admin_uid, device_auth, digest
 from .database import get_session
 from .moisture import screening_status
 from .report_settings import ReportSettingsInput
+from .batches import router as batches_router, history_payload
 from .models import ReportSettings
 from .models import User, Admin, Device, Ownership, Reading, History, now
 
@@ -104,6 +105,7 @@ def telemetry(body: Telemetry, device=Depends(device_auth), s=Depends(get_sessio
         if existing.adc != body.adc:
             raise HTTPException(409, "Event ID already used.")
         return reading_json(existing)
+    # New telemetry events are accepted at most once every 2 seconds per device.
     timestamp = now()
     if (
         d.last_received_at
@@ -136,6 +138,7 @@ def pair_code(device=Depends(device_auth), s=Depends(get_session)):
         raise HTTPException(401, "Device credential revoked.")
     if s.get(Ownership, d.id):
         raise HTTPException(409, "Device already paired. Owner must unpair first.")
+    # Limit new pairing-code requests to one per 60 seconds per device.
     if d.last_pair_at and (now() - aware(d.last_pair_at)).total_seconds() < 60:
         raise HTTPException(
             429, "Wait before requesting another code.", headers={"Retry-After": "60"}
@@ -143,6 +146,7 @@ def pair_code(device=Depends(device_auth), s=Depends(get_session)):
     code = secrets.token_hex(16)
     d.pair_hash = digest(code)
     d.last_pair_at = now()
+    # Pairing codes expire after 10 minutes.
     d.pair_expires_at = now() + timedelta(minutes=10)
     s.commit()
     return {"code": code, "expires_at": d.pair_expires_at}
@@ -236,6 +240,11 @@ class HistoryInput(BaseModel):
     @classmethod
     def validate_record(cls, r):
         UUID(r.get("id", ""))
+        # Batch assignment is a separate administrator-only operation.
+        if any(r.get(key) for key in ("batchId", "batchName", "batch_id")):
+            raise ValueError("Only administrators can assign batches through batch management.")
+        for key in ("batchId", "batchName", "batch_id"):
+            r.pop(key, None)
         if len(json.dumps(r, allow_nan=False).encode()) > 65536:
             raise ValueError("Record exceeds 64 KiB")
         # Photos remain local; do not leak sandbox paths or embed large data URIs.
@@ -270,7 +279,7 @@ def save_history(body: HistoryInput, uid=Depends(user_uid), s=Depends(get_sessio
             s.add(History(user_uid=uid, id=key[1], payload=body.record))
         s.commit()
         record = s.get(History, key)
-    return {"id": record.id, "_deleted": True} if record.deleted else record.payload
+    return {"id": record.id, "_deleted": True} if record.deleted else history_payload(record, s)
 
 
 # Page through the user's history, including deletion markers needed for synchronization.
@@ -288,27 +297,41 @@ def list_history(
         .offset(offset)
         .limit(limit)
     ).all()
-    return [{"id": r.id, "_deleted": True} if r.deleted else r.payload for r in records]
+    return [{"id": r.id, "_deleted": True} if r.deleted else history_payload(r, s) for r in records]
 
 
-# Record an owner-scoped deletion marker so synchronization cannot restore the record.
+# Undo is available for 10 seconds after the first successful soft deletion.
+HISTORY_UNDO_SECONDS = 10
+
+
 @router.post("/history/{record_id}/delete")
 def delete_history(record_id: UUID, uid=Depends(user_uid), s=Depends(get_session)):
-    record = s.get(History, (uid, str(record_id)))
+    record = s.scalar(select(History).where(History.user_uid == uid, History.id == str(record_id)).with_for_update())
     if record:
-        record.deleted = True
+        if not record.deleted:
+            record.deleted = True
+            record.deleted_at = now()
     else:
         ensure_user(s, uid)
-        s.add(
-            History(
-                user_uid=uid,
-                id=str(record_id),
-                payload={"id": str(record_id)},
-                deleted=True,
-            )
-        )
+        # Missing-record tombstones cannot be restored into incomplete assessments.
+        s.add(History(user_uid=uid, id=str(record_id), payload={"id": str(record_id)}, deleted=True))
     s.commit()
     return {"status": "deleted"}
+
+
+@router.post("/history/{record_id}/restore")
+def restore_history(record_id: UUID, uid=Depends(user_uid), s=Depends(get_session)):
+    """Restore only the caller's record within its original deletion window."""
+    record = s.scalar(select(History).where(History.user_uid == uid, History.id == str(record_id)).with_for_update())
+    if record is None or not record.deleted_at:
+        raise HTTPException(404, "No restorable record found.")
+    elapsed = (now() - aware(record.deleted_at)).total_seconds()
+    if elapsed < 0 or elapsed >= HISTORY_UNDO_SECONDS:
+        raise HTTPException(409, "The undo period has expired.")
+    record.deleted = False
+    # Retain the timestamp for idempotent retries; a future delete starts a new window.
+    s.commit()
+    return history_payload(record, s)
 
 
 @router.get("/permissions")
@@ -336,7 +359,7 @@ def report_records(
         query = query.where(History.user_uid == user)
     rows = s.scalars(query.order_by(History.created_at.desc(), History.user_uid, History.id)
                      .offset(offset).limit(limit)).all()
-    return [{"user_uid": r.user_uid, "record": r.payload} for r in rows]
+    return [{"user_uid": r.user_uid, "record": history_payload(r, s)} for r in rows]
 
 
 @router.get("/admin/history/{owner_uid}/{record_id}")
@@ -345,7 +368,7 @@ def admin_history_detail(owner_uid: str, record_id: UUID, uid=Depends(admin_uid)
     record = s.get(History, (owner_uid, str(record_id)))
     if record is None or record.deleted:
         raise HTTPException(404, "Record not found.")
-    return record.payload
+    return history_payload(record, s)
 
 
 
@@ -367,3 +390,6 @@ def save_report_settings(body: ReportSettingsInput, uid=Depends(admin_uid), s=De
         settings.payload = body.model_dump()
     s.commit()
     return settings.payload
+
+
+router.include_router(batches_router)

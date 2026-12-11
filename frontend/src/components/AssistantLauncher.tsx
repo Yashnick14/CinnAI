@@ -1,5 +1,6 @@
+import { Pressable } from "./LocalizedNative";
 import { useRef } from "react";
-import { Animated, PanResponder, Pressable, StyleSheet, View } from "react-native";
+import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, Circle, Rect } from "react-native-svg";
 import { theme } from "../config/theme";

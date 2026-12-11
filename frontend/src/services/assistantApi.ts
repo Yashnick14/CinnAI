@@ -1,3 +1,4 @@
+import type { Language } from "../localization/translate";
 import { z } from "zod";
 import { API } from "../config/api";
 
@@ -16,6 +17,7 @@ export type AssistantResponse = z.infer<typeof AssistantResponseSchema>;
 export async function askAssistant(
   question: string,
   signal?: AbortSignal,
+  language: Language = "en",
 ): Promise<AssistantResponse> {
   const trimmed = question.trim();
   if (!trimmed || trimmed.length > 4000)
@@ -33,7 +35,10 @@ export async function askAssistant(
     const response = await fetch(`${API.baseUrl}/assistant/ask`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ question: trimmed }),
+      body: JSON.stringify({
+        question: trimmed,
+        ...(language !== "en" ? { language } : {}),
+      }),
       signal: controller.signal,
     });
     if (!response.ok) throw new Error();

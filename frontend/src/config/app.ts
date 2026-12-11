@@ -4,6 +4,7 @@ export const APP = {
   subtitle: "Visual evidence. Physical measurement. Clear assessment.",
   version: "0.1.0",
   historyKey: "@cinnamon/history/v1",
+  // General sensor defaults: 30-second freshness window and 8-second operation timeout.
   sensorFreshnessMs: 30_000,
   sensorTimeoutMs: 8_000,
 } as const;

@@ -1,5 +1,7 @@
+import { Pressable } from "../../components/LocalizedNative";
+import { TextInput } from "../../components/LocalizedInput";
 import { useRef, useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { View } from "react-native";
 import { randomUUID } from "expo-crypto";
 import { Text } from "../../components/AppText";
 import {
@@ -118,14 +120,14 @@ export function ManualReviewScreen({ route, navigation }: ScreenProps<"ManualRev
     setSaving(true);
     setError("");
     try {
-      await history.save(
-        reviewedRecord(
+      await history.save({
+        ...reviewedRecord(
           result,
           { selectedGrade: grade, reason, reviewer, notes },
           id,
           new Date().toISOString(),
         ),
-      );
+      });
       navigation.replace("HistoryDetail", { id });
     } catch {
       setError(

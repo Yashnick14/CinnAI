@@ -31,6 +31,7 @@ def sessions():
         raise RuntimeError(
             "Cloud database requires PostgreSQL with sslmode=verify-full"
         )
+    # Pool: 3 persistent + 2 overflow connections; 10-second pool/connect timeouts; recycle at 300 seconds.
     engine = create_engine(
         url,
         pool_pre_ping=True,

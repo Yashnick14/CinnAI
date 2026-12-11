@@ -1,9 +1,11 @@
+import { translate, type Language } from "../localization/translate";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { deleteAsync } from "expo-file-system/legacy";
 
 /** Reserve an export target before loading the authenticated report data. */
-export function prepareReportExport() {
+export function prepareReportExport(language: Language = "en") {
+  const t = (text: string) => translate(text, language);
   return {
     cancel() {},
     async exportHtml(html: string) {
@@ -17,7 +19,7 @@ export function prepareReportExport() {
           await Sharing.shareAsync(uri, {
             mimeType: "application/pdf",
             UTI: "com.adobe.pdf",
-            dialogTitle: "CinnAI Quality Report",
+            dialogTitle: t("CinnAI Quality Report"),
           });
         } else {
           await Print.printAsync({ uri });

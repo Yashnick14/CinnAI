@@ -1,5 +1,6 @@
+import { ActivityIndicator } from "../../components/LocalizedNative";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { validateSample } from "../../services/sampleApi";
 import type { SampleResult } from "../../types/decision";
@@ -64,19 +65,39 @@ export function AnalysingScreen({ navigation, route }: ScreenProps<"Analysing">)
         <Text style={s.cardTitle}>Sample validation checks</Text>
         {(
           [
-            ["detector", "Quill detection"],
-            ["visual", "Visual feature analysis"],
-            ["diameter", "Coin & quill segmentation / diameter"],
-            ["decision", "Sample validation"],
+            [
+              "detector",
+              "Quill Identification",
+              "Identifying Quill",
+              "Quill Identified",
+            ],
+            [
+              "visual",
+              "Appearance Assessment",
+              "Assessing Appearance",
+              "Appearance Assessed",
+            ],
+            [
+              "diameter",
+              "Diameter Measurement",
+              "Measuring Diameter",
+              "Diameter Measured",
+            ],
+            ["decision", "Sample Validation", "Validating Sample", "Sample Validated"],
           ] as const
-        ).map(([id, label], index) => {
+        ).map(([id, title, runningLabel, completedLabel], index) => {
           const recorded = progress[id];
           const state =
             error && (!recorded || recorded === "running")
               ? "unavailable"
               : (recorded ?? "pending");
           const step = {
-            label,
+            label:
+              state === "running"
+                ? runningLabel
+                : state === "passed"
+                  ? completedLabel
+                  : title,
             state,
             detail:
               state === "running"
@@ -97,7 +118,7 @@ export function AnalysingScreen({ navigation, route }: ScreenProps<"Analysing">)
                 : theme.muted;
           return (
             <View
-              key={step.label}
+              key={id}
               style={s.row}
               accessible
               accessibilityLabel={`${step.label}: ${step.state}. ${step.detail}`}

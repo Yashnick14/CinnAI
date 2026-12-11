@@ -5,9 +5,9 @@ import { firebaseAuth } from "./firebaseAuth";
 
 export const googleUnavailableReason =
   Constants.appOwnership === "expo"
-    ? "Google sign-in requires a development build. In Expo Go, use email and password."
+    ? "Google sign-in is unavailable. Please use email and password."
     : !googleWebClientId || !googleIosClientId
-      ? "Google sign-in is awaiting OAuth client configuration."
+      ? "Google sign-in is unavailable. Please use email and password."
       : null;
 
 /** Authenticate through the platform-specific Google sign-in flow. */

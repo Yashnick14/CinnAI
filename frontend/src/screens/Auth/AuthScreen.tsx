@@ -1,13 +1,14 @@
+import { useLanguage } from "../../localization/LanguageContext";
+import { Pressable, ActivityIndicator } from "../../components/LocalizedNative";
+import { TextInput } from "../../components/LocalizedInput";
+import { authRateLimiter } from "../../services/authRateLimit";
 import { cloudRequest } from "../../services/cloudApi";
 import { useRef, useState } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -35,6 +36,7 @@ export function AuthScreen({
   navigation,
   route,
 }: ScreenProps<"Login" | "Register" | "ForgotPassword">) {
+  const { language, t } = useLanguage();
   const registering = route.name === "Register",
     resetting = route.name === "ForgotPassword";
   const wide = useWindowDimensions().width >= 900;
@@ -55,7 +57,7 @@ export function AuthScreen({
     setError("");
     setSentTo("");
     if (!firebaseConfigured) {
-      setError("Firebase configuration is missing. Please complete account setup.");
+      setError("Login setup required. Please try again later.");
       return;
     }
     if (!google) {
@@ -74,6 +76,10 @@ export function AuthScreen({
     lock.current = true;
     setBusy(true);
     try {
+      firebaseAuth().languageCode = language;
+      authRateLimiter.reserve(
+        google ? "google" : resetting ? "reset" : registering ? "signup" : "login",
+      );
       if (google) await signInGoogle();
       else if (resetting) setSentTo(await requestPasswordReset(email));
       else if (registering) {
@@ -91,6 +97,8 @@ export function AuthScreen({
       } else await signInWithEmailAndPassword(firebaseAuth(), email.trim(), password);
       // Firebase's auth observer switches the navigator to Home. Never navigate across auth stacks.
     } catch (e) {
+      if ((e as { code?: string })?.code === "auth/too-many-requests")
+        authRateLimiter.providerLimited();
       setError(authError(e));
     } finally {
       lock.current = false;
@@ -209,7 +217,9 @@ export function AuthScreen({
                   </Text>
                 </View>
                 {!firebaseConfigured && (
-                  <Text style={s.error}>Firebase account setup is pending.</Text>
+                  <Text style={s.error}>
+                    Login setup required. Please try again later.
+                  </Text>
                 )}
                 {registering && field("Full name", name, setName)}
                 {field("Email address", email, setEmail)}
@@ -238,9 +248,10 @@ export function AuthScreen({
                   <View accessibilityLiveRegion="polite" style={s.notice}>
                     <Text style={s.label}>Reset request accepted</Text>
                     <Text style={s.sub}>
-                      If an account exists for {sentTo}, Firebase will send a reset
-                      link. Check your inbox and spam folder. Delivery is not confirmed
-                      by the app.
+                      {t(
+                        "If an account exists for {email}, a password reset link will be sent. Check your inbox and spam folder.",
+                        { email: sentTo },
+                      )}
                     </Text>
                     <Text style={s.hint}>
                       No email? Check the address above or try again after a few
@@ -302,9 +313,6 @@ export function AuthScreen({
                       <GoogleIcon />
                       <Text style={s.googleText}>Continue with Google</Text>
                     </Pressable>
-                    {!!googleUnavailableReason && (
-                      <Text style={s.hint}>{googleUnavailableReason}</Text>
-                    )}
                   </>
                 )}
                 <View style={s.footer}>

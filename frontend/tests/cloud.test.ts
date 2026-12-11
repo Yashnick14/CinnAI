@@ -245,3 +245,30 @@ it("shares overlapping database loads and starts photos without waiting for the 
   finish([]);
   expect(await third).toEqual([]);
 });
+
+it("restores through the owner-scoped endpoint and preserves the cached photo", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValue({ ...record(), batchId: "B1", imageUri: undefined });
+  const { repo } = historySetup(request);
+  const restored = await repo.restore(record().id);
+  expect(request).toHaveBeenCalledWith(
+    `/history/${record().id}/restore`,
+    { method: "POST" },
+    "alice",
+  );
+  expect(restored.batchId).toBe("B1");
+  expect(restored.imageUri).toBe(record().imageUri);
+});
+it("does not locally resurrect a record when server undo fails", async () => {
+  const { repo, local } = historySetup(vi.fn().mockRejectedValue(new Error("expired")));
+  await expect(repo.restore(record().id)).rejects.toThrow("expired");
+  expect(local.save).not.toHaveBeenCalled();
+});
+it("keeps photos during soft deletion without restoring cloud metadata", async () => {
+  const { repo, local } = historySetup(
+    vi.fn().mockResolvedValue({ status: "deleted" }),
+  );
+  await repo.remove(record().id);
+  expect(local.remove).not.toHaveBeenCalled();
+});

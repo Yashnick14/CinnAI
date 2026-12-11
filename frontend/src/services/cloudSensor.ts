@@ -64,6 +64,7 @@ export class CloudSensorService implements SensorService {
 
   /** Speed up visible live readings without restarting or overlapping requests. */
   setLiveViewActive(active: boolean) {
+    // Poll every 1 second during active capture, otherwise every 2 seconds.
     this.pollIntervalMs = active ? 1000 : 2000;
   }
 

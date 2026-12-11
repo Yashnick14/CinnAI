@@ -1,5 +1,6 @@
+import { useLanguage } from "../../localization/LanguageContext";
+import { Image } from "../../components/LocalizedNative";
 import { SaveAssessment } from "../../components/SaveAssessment";
-import { Image } from "react-native";
 import { Text } from "../../components/AppText";
 import {
   Body,
@@ -18,6 +19,7 @@ import { SessionMoistureCard } from "../../components/SessionMoistureCard";
 
 /** Present the official result alongside diameter, visual and moisture evidence. */
 export function ResultScreen({ navigation, route }: ScreenProps<"Result">) {
+  const { t } = useLanguage();
   const result = route.params.result;
   const grade = displayedGrade(result);
   const diameter = result.diagnostics.diameter;
@@ -25,7 +27,7 @@ export function ResultScreen({ navigation, route }: ScreenProps<"Result">) {
   return (
     <Page>
       <Heading
-        title={`Sample ${result.status}`}
+        title={t("Sample {status}", { status: t(result.status) })}
         subtitle={
           /sample verified|grade is based on/i.test(result.message)
             ? undefined

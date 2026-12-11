@@ -1,16 +1,14 @@
+import { ActionDialog } from "../../components/ActionDialog";
+import { RecordBatchAssignment } from "../../components/RecordBatchAssignment";
+import { Pressable, ActivityIndicator } from "../../components/LocalizedNative";
+import { TextInput } from "../../components/LocalizedInput";
 import { useAuth } from "../../context/AuthContext";
 import {
   AdminQualityReport,
   type AdminHistoryData,
 } from "../../components/AdminQualityReport";
-import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  TextInput,
-  View,
-} from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ScrollView, View } from "react-native";
 import { Text } from "../../components/AppText";
 import { useFocusEffect } from "@react-navigation/native";
 import { history } from "../../storage/history";
@@ -37,21 +35,80 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
   const { user } = useAuth();
   const [adminHistory, setAdminHistory] = useState<AdminHistoryData | null>(null);
   const adminView = adminHistory?.owner === user?.uid ? adminHistory : null;
+  const [adminRefresh, setAdminRefresh] = useState(0);
+  const [confirmUndo, setConfirmUndo] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const actionLock = useRef(false);
+  const recordsRevision = useRef(0);
+  const [undo, setUndo] = useState<{ id: string; owner: string; until: number } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(
+      () => {
+        setUndo(null);
+        setConfirmUndo(false);
+      },
+      Math.max(0, undo.until - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [undo]);
+  useEffect(() => {
+    setUndo(null);
+    setDeleting(null);
+    setConfirmUndo(false);
+  }, [user?.uid]);
+
+  async function undoDelete() {
+    if (
+      actionLock.current ||
+      !undo ||
+      undo.owner !== user?.uid ||
+      Date.now() >= undo.until
+    )
+      return;
+    actionLock.current = true;
+    recordsRevision.current += 1;
+    setBusy(true);
+    try {
+      const restored = await history.restore(undo.id);
+      setRecords((rows) =>
+        [restored, ...rows.filter((r) => r.id !== restored.id)].sort(
+          (a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp),
+        ),
+      );
+      setUndo(null);
+      setConfirmUndo(false);
+      setError("");
+    } catch {
+      setError("Could not restore the record. The undo period may have expired.");
+    } finally {
+      actionLock.current = false;
+      setBusy(false);
+    }
+  }
 
   /** Delete the selected history record through the repository and refresh the view. */
   async function removeRecord(id: string) {
-    if (busy) return;
+    if (actionLock.current || !user) return;
+    actionLock.current = true;
+    recordsRevision.current += 1;
+    const owner = user.uid;
+    // Show Undo for at most 10 seconds; the backend independently enforces expiry.
+    const until = Date.now() + 10_000;
     setBusy(true);
     try {
       await history.remove(id);
+      setUndo({ id, owner, until });
       setRecords((rows) => rows.filter((r) => r.id !== id));
       setDeleting(null);
       setError("");
     } catch {
       setError("Could not delete the record. Please try again.");
     } finally {
+      actionLock.current = false;
       setBusy(false);
     }
   }
@@ -64,11 +121,12 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
   useFocusEffect(
     useCallback(() => {
       let active = true;
+      const revision = recordsRevision.current;
       setLoading(true);
       history
         .list()
         .then((r) => {
-          if (active) {
+          if (active && revision === recordsRevision.current) {
             setRecords(r);
             setError("");
           }
@@ -82,7 +140,7 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
       return () => {
         active = false;
       };
-    }, [retry]),
+    }, [retry, user?.uid]),
   );
   const displayed = adminView ? adminView.records : records;
   const visible = filterHistory(displayed, search, filter);
@@ -93,7 +151,18 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
         title="Grading History"
         subtitle={adminView ? "All Records" : "Your saved assessments"}
       />
-      <AdminQualityReport onHistory={setAdminHistory} />
+      <AdminQualityReport onHistory={setAdminHistory} refreshKey={adminRefresh} />
+      {undo && undo.owner === user?.uid && (
+        <Card style={{ gap: 8 }}>
+          <Body>Assessment deleted.</Body>
+          <Button
+            title="Undo deletion"
+            secondary
+            busy={busy}
+            onPress={() => setConfirmUndo(true)}
+          />
+        </Card>
+      )}
 
       <View
         style={{
@@ -110,7 +179,7 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
         <Icon name="search" size={16} />
         <TextInput
           accessibilityLabel="Search grading history"
-          placeholder="Search sample ID, grade or status…"
+          placeholder="Search batches, grades or status…"
           placeholderTextColor={theme.muted}
           value={search}
           onChangeText={setSearch}
@@ -196,10 +265,10 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
       {visible.map((r) => (
         <View key={r.id} style={{ gap: 8 }}>
           {adminView && (
-            <Body>
+            <Body translate={false}>
               {
                 adminView.names[
-                adminView.records.find((item) => item.id === r.id)!.userUid
+                  adminView.records.find((item) => item.id === r.id)!.userUid
                 ]
               }
             </Body>
@@ -210,9 +279,9 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
             result={
               adminView
                 ? {
-                  ...r,
-                  id: adminView.records.find((item) => item.id === r.id)!.recordId,
-                }
+                    ...r,
+                    id: adminView.records.find((item) => item.id === r.id)!.recordId,
+                  }
                 : r
             }
             onPress={() => {
@@ -223,24 +292,44 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
               );
             }}
           />
-          {adminView ? null : deleting === r.id ? (
-            <Card>
-              <Body>Delete this saved record from your history?</Body>
-              <Button
-                title="Delete Record"
-                busy={busy}
-                onPress={() => void removeRecord(r.id)}
-              />
-              <Button
-                title="Cancel"
-                secondary
-                disabled={busy}
-                onPress={() => setDeleting(null)}
-              />
-            </Card>
-          ) : null}
+          {adminView && (
+            <RecordBatchAssignment
+              ownerUid={adminView.records.find((item) => item.id === r.id)!.userUid}
+              recordId={adminView.records.find((item) => item.id === r.id)!.recordId}
+              value={r.batchId || ""}
+              batches={adminView.batches}
+              onChanged={() => setAdminRefresh((n) => n + 1)}
+            />
+          )}
         </View>
       ))}
+      <ActionDialog
+        visible={!!deleting}
+        title="Delete assessment?"
+        message="Delete this saved record from your history?"
+        confirm="Delete Record"
+        busy={busy}
+        onConfirm={() => {
+          if (deleting) void removeRecord(deleting);
+        }}
+        onCancel={() => {
+          setDeleting(null);
+          setError("");
+        }}
+      >
+        {!!error && <WarningMessage text={error} error />}
+      </ActionDialog>
+      <ActionDialog
+        visible={confirmUndo && !!undo && undo.owner === user?.uid}
+        title="Undo deletion?"
+        message="Restore this assessment to your history?"
+        confirm="Restore assessment"
+        busy={busy}
+        onConfirm={() => void undoDelete()}
+        onCancel={() => setConfirmUndo(false)}
+      >
+        {!!error && <WarningMessage text={error} error />}
+      </ActionDialog>
     </Page>
   );
 }

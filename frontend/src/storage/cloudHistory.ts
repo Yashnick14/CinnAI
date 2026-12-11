@@ -8,7 +8,7 @@ export function createCloudHistory(
   local: HistoryRepository,
   request = cloudRequest,
   uid = cloudUid,
-): HistoryRepository {
+): HistoryRepository & { restore(id: string): Promise<GradingResult> } {
   const owner = () => {
     const id = uid();
     if (!id) throw new Error("Sign in to access history.");
@@ -55,7 +55,9 @@ export function createCloudHistory(
       .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
   }
 
-  const repository: HistoryRepository = {
+  const repository: HistoryRepository & {
+    restore(id: string): Promise<GradingResult>;
+  } = {
     async list() {
       const id = owner();
       if (pending?.owner === id) return pending.promise;
@@ -74,6 +76,9 @@ export function createCloudHistory(
       const id = owner();
       const validated = GradingResultSchema.parse(record);
       const { imageUri, ...metadata } = validated;
+      // Assignments are exclusively managed through administrator endpoints.
+      delete metadata.batchId;
+      delete metadata.batchName;
       const response = RecordSchema.parse(
         await request(
           "/history",
@@ -96,6 +101,22 @@ export function createCloudHistory(
       check(id);
       return { ...response, imageUri: cached.imageUri };
     },
+    async restore(recordId) {
+      const id = owner();
+      const restored = GradingResultSchema.parse(
+        await request(
+          `/history/${encodeURIComponent(recordId)}/restore`,
+          { method: "POST" },
+          id,
+        ),
+      );
+      check(id);
+      if (restored.id !== recordId) throw new Error("Unexpected restored assessment.");
+      pending = undefined;
+      const photo = await local.get(recordId).catch(() => undefined);
+      check(id);
+      return { ...restored, imageUri: photo?.imageUri };
+    },
     async remove(recordId) {
       const id = owner();
       await request(
@@ -105,7 +126,7 @@ export function createCloudHistory(
       );
       check(id);
       pending = undefined;
-      await local.remove(recordId).catch(() => {});
+      // Keep the device photo for Undo; deleted metadata is always hidden by the server response.
       check(id);
     },
   };

@@ -1,3 +1,4 @@
+import { AuthRateLimitError } from "./authRateLimit";
 /** Validate authentication form inputs before submitting them to Firebase. */
 export function validateCredentials(
   email: string,
@@ -18,11 +19,11 @@ export function validateCredentials(
 
 /** Translate authentication failures into user-facing messages. */
 export function authError(error: unknown): string {
+  if (error instanceof AuthRateLimitError) return error.message;
   const code = (error as { code?: string })?.code;
   const messages: Record<string, string> = {
     "auth/invalid-email": "Enter a valid email address.",
-    "auth/quota-exceeded":
-      "Firebase email quota has been reached. Please try again later.",
+    "auth/quota-exceeded": "Unable to send an email right now. Please try again later.",
     "auth/invalid-credential": "Email or password is incorrect.",
     "auth/wrong-password": "Email or password is incorrect.",
     "auth/user-not-found": "Email or password is incorrect.",
@@ -36,13 +37,12 @@ export function authError(error: unknown): string {
     "auth/popup-closed-by-user": "Google sign-in was cancelled.",
     "auth/popup-blocked": "Allow pop-ups for this site, then try again.",
     "auth/unauthorized-domain":
-      "This website domain must be authorized in Firebase Authentication.",
+      "Login is unavailable right now. Please try again later.",
     "auth/operation-not-allowed":
-      "Enable this sign-in provider in Firebase Authentication.",
+      "Login is unavailable right now. Please try again later.",
     "auth/user-disabled": "This account has been disabled.",
-    "auth/configuration-not-found":
-      "Firebase Authentication has not been configured yet.",
-    "auth/invalid-api-key": "Check the Firebase web app configuration.",
+    "auth/configuration-not-found": "Login setup required. Please try again later.",
+    "auth/invalid-api-key": "Login setup required. Please try again later.",
   };
   return (code && messages[code]) || "Unable to complete sign-in. Please try again.";
 }

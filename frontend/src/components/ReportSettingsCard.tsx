@@ -1,6 +1,8 @@
+import { Switch, Image } from "./LocalizedNative";
+import { TextInput } from "./LocalizedInput";
 import { MAX_LOGO_BYTES, logoByteLength } from "../config/reportSettings";
 import { useCallback, useRef, useState } from "react";
-import { Image, Switch, TextInput, View } from "react-native";
+import { View } from "react-native";
 import { useFocusEffect } from "@react-navigation/native";
 import * as ImagePicker from "expo-image-picker";
 import { useAuth } from "../context/AuthContext";

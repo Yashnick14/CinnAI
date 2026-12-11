@@ -14,7 +14,7 @@ router = APIRouter(prefix="/assistant", tags=["assistant"])
 def ask_assistant(request: AssistantQuestion):
     # FastAPI runs sync handlers in its thread pool (encoding and SDK are synchronous).
     try:
-        return get_assistant_service().ask(request.question)
+        return get_assistant_service().ask(request.question, language=request.language)
     except AssistantUnavailable as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except AssistantGenerationError as exc:

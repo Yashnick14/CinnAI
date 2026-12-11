@@ -16,7 +16,7 @@ export async function cloudRequest(
 ) {
   const user = firebaseAuth().currentUser;
   if (!user || !owner || user.uid !== owner)
-    throw new Error("Sign in to access cloud data.");
+    throw new Error("Login required. Please sign in to continue.");
   const controller = new AbortController();
 
   /** Propagate cancellation to the in-flight operation. */
@@ -41,8 +41,8 @@ export async function cloudRequest(
       const messages: Record<number, string> = {
         401: "Sign in again to save report settings.",
         403: "Report settings require an administrator account.",
-        413: "The server rejected the upload size. Use a PNG or JPEG up to 10 MB; the backend must support the updated limit.",
-        422: "The server rejected report settings. Check the logo and fields; if valid, the backend needs the latest report-settings update.",
+        413: "Choose a PNG or JPEG logo of 10 MB or smaller.",
+        422: "Could not save report settings. Check the logo and entered details.",
         503: "Report settings storage is unavailable. Please retry shortly.",
       };
       throw new Error(
@@ -54,10 +54,10 @@ export async function cloudRequest(
         response.status === 401
           ? "Sign in again to continue."
           : response.status === 503
-            ? "Cloud storage is not available yet. Your local data is preserved."
+            ? "This service is unavailable right now. Please try again later."
             : response.status === 400
               ? "Pairing code is invalid or expired."
-              : "Cloud request could not complete. Please retry.",
+              : "Could not complete your request. Please try again.",
       );
     return (await response.json()) as unknown;
   } finally {

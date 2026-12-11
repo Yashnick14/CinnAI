@@ -1,4 +1,5 @@
 import { z } from "zod";
+// Limit the decoded report logo to 10 MiB (10,485,760 bytes), before base64 expansion.
 export const MAX_LOGO_BYTES = 10 * 1024 * 1024;
 export const MAX_LOGO_BASE64_LENGTH = 4 * Math.ceil(MAX_LOGO_BYTES / 3);
 /** Compute decoded bytes so base64 padding cannot bypass the upload limit. */

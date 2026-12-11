@@ -14,8 +14,10 @@
 #endif
 
 #define MOISTURE_PIN 34
+// Take 20 ADC samples, spaced 50 ms apart, then use their median (about 1 second per batch).
 const int SAMPLE_COUNT = 20;
 // Empirical screening thresholds; ADC does not provide a calibrated percentage.
+// Contact screening: <1711 FAIL; 1711-2849 PASS; >=2850 UNTOUCHED, not a measured percentage.
 const int ADC_THRESHOLD = 1711;
 const int ADC_UNTOUCHED_THRESHOLD = 2850;
 

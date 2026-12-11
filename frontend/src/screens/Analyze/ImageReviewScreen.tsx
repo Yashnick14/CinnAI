@@ -1,3 +1,4 @@
+import { useLanguage } from "../../localization/LanguageContext";
 import { ADC_UNTOUCHED_THRESHOLD } from "../../config/ble";
 import { useEffect, useRef, useState } from "react";
 import type { ScreenProps } from "../../types/navigation";
@@ -31,6 +32,7 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const lock = useRef(false);
+  const { t } = useLanguage();
   const sensor = useSensor();
   const [capture, setCapture] = useState(() =>
     beginMoistureCapture(sensorService.getSnapshot()),
@@ -104,7 +106,10 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
         </Body>
         <Body>
           {available
-            ? `Moisture reading captured — ${moistureQuality(capture.captured!)}. ADC: ${capture.captured!.raw_value}`
+            ? t("Moisture reading captured — {quality}. ADC: {adc}", {
+                quality: t(moistureQuality(capture.captured!)),
+                adc: capture.captured!.raw_value ?? "—",
+              })
             : unavailable
               ? "Moisture reading unavailable"
               : sensor.medianAdc != null && sensor.medianAdc >= ADC_UNTOUCHED_THRESHOLD
@@ -112,9 +117,10 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
                 : "Waiting for moisture reading..."}
         </Body>
         <Body>
-          Confirm sensor placement, then hold it steady for{" "}
-          {MOISTURE_CAPTURE.consecutiveReadings} new readings with the same sensor
-          status.
+          {t(
+            "Confirm sensor placement, then hold it steady for {count} new readings with the same sensor status.",
+            { count: MOISTURE_CAPTURE.consecutiveReadings },
+          )}
         </Body>
         {armed && !available && (
           <Body>

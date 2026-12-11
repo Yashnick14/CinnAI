@@ -240,3 +240,22 @@ def test_route_errors(monkeypatch):
             api.post("/assistant/ask", json={"question": "Alba?"}).status_code == status
         )
     assert api.get("/health").json() == {"status": "ok"}
+
+@pytest.mark.parametrize("language,name", [("en", "English"), ("si", "Sinhala"), ("ta", "Tamil")])
+def test_language_preference_preserves_measurement_and_grade(service, language, name):
+    from app.ai_assistant.schemas import AssistantQuestion
+    request = AssistantQuestion(question="Why is 19.4 mm classified as M4?", language=language)
+    result = service.ask(request.question, language=request.language)
+    assert result.detected_diameter_mm == 19.4
+    assert result.application_grade == "M4"
+    assert f"Respond in {name}" in service.prompts[-1]
+    assert "Do not alter grading or moisture rules when translating" in service.prompts[-1]
+
+
+def test_language_schema_defaults_and_rejects_unsupported_values():
+    from app.ai_assistant.schemas import AssistantQuestion
+    from pydantic import ValidationError
+    assert AssistantQuestion(question="What is Alba?").language == "en"
+    for language in ["fr", "", "Sinhala", None, 42]:
+        with pytest.raises(ValidationError):
+            AssistantQuestion(question="What is Alba?", language=language)

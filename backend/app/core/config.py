@@ -13,9 +13,13 @@ YOLO_MODEL_NAME = "quill_detector_v5.pt"
 RF_MODEL_NAME = "rf_vision_8_class.pkl"
 SEGMENTATION_MODEL_NAME = "coin_quill_segmentation.pt"
 SUPPORTED_GRADES = ("Alba", "C4", "C5", "C5 Special", "H1", "H2", "M4", "M5")
+# Reference coin physical diameter: 26.4 millimetres; never centimetres.
 REFERENCE_COIN_DIAMETER_MM = 26.4
+# Nominal moisture reference: 14.0%; this constant is not an ADC-to-percentage calibration.
 MOISTURE_LIMIT_PERCENT = 14.0
+# Default encoded upload limit: 10 MiB; MAX_IMAGE_BYTES can override this at runtime.
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", str(10 * 1024 * 1024)))
+# Reject decoded images larger than 24 million pixels to bound memory use.
 MAX_IMAGE_PIXELS = 24_000_000
 TEMP_VISUAL_UPLOAD_DIRECTORY = Path(
     os.getenv(
@@ -34,6 +38,7 @@ ALLOWED_ORIGINS = tuple(
     for origin in os.getenv("ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 )
+# Legacy reference table, not the active diameter_grade() boundaries in ml/measurement/config.py.
 # Configuration for future integration only; not executed by the mock service.
 DIAMETER_RULES = {
     "Alba": {"min": 0, "max": 7, "max_inclusive": False},
@@ -45,6 +50,7 @@ DIAMETER_RULES = {
     "H1": {"min": 23, "max": 32, "max_inclusive": True},
     "H2": {"min": 32, "max": 38, "max_inclusive": True},
 }
+# Candidate policy constants: minimum absolute probability 0.10 and normalized confidence 0.50.
 MIN_ABSOLUTE_CANDIDATE_PROBABILITY = 0.10
 MIN_NORMALIZED_CANDIDATE_CONFIDENCE = 0.50
 

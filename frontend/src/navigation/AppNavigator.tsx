@@ -1,3 +1,5 @@
+import { useLanguage } from "../localization/LanguageContext";
+import { ActivityIndicator } from "../components/LocalizedNative";
 import { HomeNavbar } from "../components/HomeNavbar";
 import { sensorService } from "../services/ble";
 import { CloudSensorService } from "../services/cloudSensor";
@@ -8,7 +10,7 @@ import { ManualReviewScreen } from "../screens/Results/ManualReviewScreen";
 import { AssistantLauncher } from "../components/AssistantLauncher";
 import { AssistantScreen } from "../screens/Assistant/AssistantScreen";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, AppState, View } from "react-native";
+import { AppState, View } from "react-native";
 import { WorkspaceFrame } from "./WorkspaceFrame";
 import {
   NavigationContainer,
@@ -37,6 +39,7 @@ const navigation = createNavigationContainerRef<RootStackParamList>();
 /** Select authenticated routes and coordinate shared navigation controls. */
 export function AppNavigator() {
   const { user, loading } = useAuth();
+  const { t } = useLanguage();
   const [route, setRoute] = useState("Login");
 
   // Only foreground screens displaying live readings need the faster poll rate.
@@ -127,7 +130,7 @@ export function AppNavigator() {
               initialRouteName={user ? "Home" : "Login"}
               screenOptions={{
                 headerShadowVisible: false,
-                headerBackTitle: "Back",
+                headerBackTitle: t("Back"),
                 headerTitleStyle: { fontSize: 14 },
                 headerTintColor: theme.primary,
                 contentStyle: { backgroundColor: theme.background },
@@ -138,17 +141,17 @@ export function AppNavigator() {
                   <Stack.Screen
                     name="Login"
                     component={AuthScreen}
-                    options={{ title: "Sign in" }}
+                    options={{ title: t("Sign in") }}
                   />
                   <Stack.Screen
                     name="Register"
                     component={AuthScreen}
-                    options={{ title: "Create account" }}
+                    options={{ title: t("Create account") }}
                   />
                   <Stack.Screen
                     name="ForgotPassword"
                     component={AuthScreen}
-                    options={{ title: "Reset password" }}
+                    options={{ title: t("Reset password") }}
                   />
                 </Stack.Group>
               ) : (
@@ -166,7 +169,7 @@ export function AppNavigator() {
                   <Stack.Screen
                     name="Account"
                     component={AccountScreen}
-                    options={{ title: "Account" }}
+                    options={{ title: t("Account") }}
                   />
                   <Stack.Screen
                     name="Splash"
@@ -181,28 +184,28 @@ export function AppNavigator() {
                   <Stack.Screen
                     name="Preparation"
                     component={PreparationScreen}
-                    options={{ title: "Prepare Sample" }}
+                    options={{ title: t("Prepare Sample") }}
                   />
                   <Stack.Screen
                     name="Camera"
                     component={CameraScreen}
-                    options={{ title: "Capture Sample" }}
+                    options={{ title: t("Capture Sample") }}
                   />
                   <Stack.Screen
                     name="ImageReview"
                     component={ImageReviewScreen}
-                    options={{ title: "Review Image" }}
+                    options={{ title: t("Review Image") }}
                   />
                   <Stack.Screen
                     name="Analysing"
                     component={AnalysingScreen}
-                    options={{ title: "Assessment", gestureEnabled: false }}
+                    options={{ title: t("Assessment"), gestureEnabled: false }}
                   />
                   <Stack.Screen
                     name="Result"
                     component={ResultScreen}
                     options={{
-                      title: "Assessment",
+                      title: t("Assessment"),
                       headerBackVisible: false,
                       gestureEnabled: false,
                     }}
@@ -210,7 +213,7 @@ export function AppNavigator() {
                   <Stack.Screen
                     name="ManualReview"
                     component={ManualReviewScreen}
-                    options={{ title: "Manual Review" }}
+                    options={{ title: t("Manual Review") }}
                   />
                   <Stack.Screen
                     name="History"
@@ -220,7 +223,7 @@ export function AppNavigator() {
                   <Stack.Screen
                     name="HistoryDetail"
                     component={HistoryDetailScreen}
-                    options={{ title: "Record Details" }}
+                    options={{ title: t("Record Details") }}
                   />
                   <Stack.Screen
                     name="Sensor"
@@ -230,12 +233,12 @@ export function AppNavigator() {
                   <Stack.Screen
                     name="Settings"
                     component={SettingsScreen}
-                    options={{ title: "Settings & About" }}
+                    options={{ title: t("Settings & About") }}
                   />
                   <Stack.Screen
                     name="Assistant"
                     component={AssistantScreen}
-                    options={{ title: "CinnAI Assistant" }}
+                    options={{ title: t("CinnAI Assistant") }}
                   />
                 </Stack.Group>
               )}

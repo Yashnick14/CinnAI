@@ -70,7 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         },
       );
     } catch {
-      setError("Check the Firebase configuration.");
+      setError("Login setup required. Please try again later.");
       setLoading(false);
     }
   }, []);

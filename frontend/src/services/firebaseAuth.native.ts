@@ -11,7 +11,8 @@ let instance: Auth | undefined;
 
 /** Initialize or reuse Firebase authentication with the platform's persistence support. */
 export function firebaseAuth(): Auth {
-  if (!firebaseConfigured) throw new Error("Firebase configuration is missing.");
+  if (!firebaseConfigured)
+    throw new Error("Login setup required. Please try again later.");
   if (instance) return instance;
   const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   try {

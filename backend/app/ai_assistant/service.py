@@ -64,7 +64,7 @@ class AssistantService:
             ) from exc
 
     # Generate and validate a public answer while keeping provider errors and internal retrieval details private.
-    def ask(self, question):
+    def ask(self, question, language="en"):
         try:
             # Serialize use of the shared encoder/client without blocking the async loop.
             with self.lock:
@@ -73,6 +73,7 @@ class AssistantService:
                     self.retriever.retrieve,
                     self.retriever.documents,
                     self.client,
+                    language=language,
                 )
             answer = (result["answer"] or "").strip()
             if not answer or INTERNAL_LANGUAGE.search(answer):

@@ -1,12 +1,14 @@
+import { useLanguage } from "../../localization/LanguageContext";
+import { askAssistant } from "../../services/assistantApi";
+import { Pressable, ActivityIndicator } from "../../components/LocalizedNative";
+import { TextInput } from "../../components/LocalizedInput";
+import { assistantPlainText } from "../../utils/assistantPlainText";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
-  TextInput,
   View,
 } from "react-native";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -24,7 +26,14 @@ const suggestions = [
 
 /** Display the assistant conversation and question-entry controls. */
 export function AssistantScreen() {
-  const [conversation] = useState(createAssistantConversation);
+  const { language, t } = useLanguage();
+  const activeLanguage = useRef(language);
+  activeLanguage.current = language;
+  const [conversation] = useState(() =>
+    createAssistantConversation((question, signal) =>
+      askAssistant(question, signal, activeLanguage.current),
+    ),
+  );
   const state = useSyncExternalStore(
     conversation.subscribe,
     conversation.getSnapshot,
@@ -74,10 +83,10 @@ export function AssistantScreen() {
                   <Pressable
                     key={text}
                     accessibilityRole="button"
-                    onPress={() => send(text)}
+                    onPress={() => send(t(text))}
                     style={({ pressed }) => [s.chip, pressed && { opacity: 0.7 }]}
                   >
-                    <Text style={s.chipText}>{text} →</Text>
+                    <Text style={s.chipText}>{text}</Text>
                   </Pressable>
                 ))}
               </View>
@@ -91,10 +100,13 @@ export function AssistantScreen() {
                   {message.role === "user" ? "You" : "CinnAI Assistant"}
                 </Text>
                 <Text
+                  translate={false}
                   selectable
                   style={[s.message, message.role === "user" && s.light]}
                 >
-                  {message.text}
+                  {message.role === "assistant"
+                    ? assistantPlainText(message.text)
+                    : message.text}
                 </Text>
                 {message.result &&
                   (message.result.detected_diameter_mm !== null ||
@@ -142,7 +154,7 @@ export function AssistantScreen() {
           <View style={s.composer}>
             <TextInput
               accessibilityLabel="Your cinnamon question"
-              placeholder="Ask a cinnamon question…"
+              placeholder="Ask a question"
               placeholderTextColor={theme.muted}
               value={question}
               onChangeText={setQuestion}
@@ -161,12 +173,9 @@ export function AssistantScreen() {
               onPress={() => send()}
               style={[s.send, (state.pending || !question.trim()) && { opacity: 0.45 }]}
             >
-              <Text style={s.sendText}>Send ↑</Text>
+              <Text style={s.sendText}>Send</Text>
             </Pressable>
           </View>
-          <Text style={s.note}>
-            Guidance only. Your sample assessment remains separate.
-          </Text>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>

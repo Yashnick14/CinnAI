@@ -89,3 +89,18 @@ describe("Firebase integration", () => {
     });
   });
 });
+
+it.each([
+  "auth/invalid-api-key",
+  "auth/configuration-not-found",
+  "auth/unauthorized-domain",
+  "auth/operation-not-allowed",
+  "auth/quota-exceeded",
+])("hides internal setup details for %s", (code) => {
+  const message = authError({
+    code,
+    message: "Firebase internal configuration failure",
+  });
+  expect(message).not.toMatch(/firebase|oauth|api.key|domain|provider|quota/i);
+  expect(message).toContain("Please try again later");
+});
