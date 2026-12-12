@@ -26,6 +26,7 @@ export const theme = {
   darkMuted: "#6B625A",
 
   // Typography
+  bodyFontSize: 12,
   serif: Platform.select({
     ios: "Georgia",
     android: "serif",

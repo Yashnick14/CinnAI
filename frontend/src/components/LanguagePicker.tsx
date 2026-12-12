@@ -88,7 +88,7 @@ export function LanguagePicker({
               flex: 2,
               minWidth: 0,
               paddingTop: 14,
-              fontSize: 14,
+              fontSize: theme.bodyFontSize,
               color: theme.muted,
             }}
           >
@@ -116,7 +116,7 @@ export function LanguagePicker({
             >
               <Text
                 translate={false}
-                style={{ flex: 1, fontSize: 15, color: theme.muted }}
+                style={{ flex: 1, fontSize: theme.bodyFontSize, color: theme.muted }}
               >
                 {languages.find((item) => item.code === language)?.name}
               </Text>
@@ -163,7 +163,7 @@ export function LanguagePicker({
                     >
                       <Text
                         translate={false}
-                        style={{ fontSize: 15, color: theme.muted }}
+                        style={{ fontSize: theme.bodyFontSize, color: theme.muted }}
                       >
                         {item.name}
                       </Text>

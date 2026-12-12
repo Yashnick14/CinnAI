@@ -38,32 +38,42 @@ export function SensorScreen() {
   const [pairCode, setPairCode] = useState("");
   const wifi = BLE.mode === "wifi" || cloud;
   const { user } = useAuth();
-  const [pairing, setPairing] = useState<{ owner: string; paired: boolean } | null>(
-    null,
-  );
+  const [pairingOwner, setPairingOwner] = useState<string | null>(null);
   const [pairingVersion, setPairingVersion] = useState(0);
   useFocusEffect(
     useCallback(() => {
       let active = true;
       const owner = user?.uid;
+      setPairingOwner(null);
       if (cloud && owner)
-        void cloudRequest("/devices", {}, owner)
-          .then((raw) => {
+        void Promise.all([
+          cloudRequest("/devices", {}, owner),
+          cloudRequest("/permissions", {}, owner),
+        ])
+          .then(([raw, permissions]) => {
             const devices = CloudDevices.parse(raw);
-            if (active) setPairing({ owner, paired: devices.some((d) => !d.revoked) });
+            const access = permissions as { can_generate_reports?: boolean };
+            // Show pairing only for a confirmed non-admin with no paired device.
+            if (
+              active &&
+              access?.can_generate_reports === false &&
+              !devices.some((d) => !d.revoked)
+            )
+              setPairingOwner(owner);
           })
           .catch(() => {
-            if (active) setPairing(null);
+            if (active) setPairingOwner(null);
           });
       return () => {
         active = false;
       };
     }, [cloud, user?.uid, pairingVersion]),
   );
-  const paired =
-    !!sensor.device ||
-    sensor.devices.length > 0 ||
-    (pairing?.owner === user?.uid && pairing?.paired === true);
+  const showPairing =
+    cloud &&
+    pairingOwner === user?.uid &&
+    !sensor.device &&
+    sensor.devices.length === 0;
   const unavailable =
     !busy &&
     (!!sensor.stale ||
@@ -152,7 +162,7 @@ export function SensorScreen() {
             </Body>
           </Card>
           {sensor.isMock && <DemoNotice />}
-          {cloud && !paired && pairing?.owner === user?.uid && (
+          {showPairing && (
             <Card>
               <Label>Pair moisture device</Label>
               <Body>

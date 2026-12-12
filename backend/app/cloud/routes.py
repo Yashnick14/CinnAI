@@ -12,6 +12,7 @@ from .auth import user_uid, admin_uid, device_auth, digest
 from .database import get_session
 from .moisture import screening_status
 from .report_settings import ReportSettingsInput
+from .translator import router as translation_router
 from .batches import router as batches_router, history_payload
 from .models import ReportSettings
 from .models import User, Admin, Device, Ownership, Reading, History, now
@@ -393,3 +394,4 @@ def save_report_settings(body: ReportSettingsInput, uid=Depends(admin_uid), s=De
 
 
 router.include_router(batches_router)
+router.include_router(translation_router)

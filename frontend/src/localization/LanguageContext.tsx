@@ -7,7 +7,13 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { translate, type Language, type MessageValues } from "./translate";
+import { API } from "../config/api";
+import {
+  installCatalogue,
+  translate,
+  type Language,
+  type MessageValues,
+} from "./translate";
 
 const LanguageContext = createContext({
   language: "en" as Language,
@@ -40,6 +46,47 @@ export function LanguageProvider({ children }: PropsWithChildren) {
       active = false;
     };
   }, []);
+  const [, refreshLabels] = useState(0);
+  useEffect(() => {
+    if (!ready || language === "en") return;
+    const target = language;
+    const storageKey = "@cinnai/ui-v1/" + language;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), API.timeoutMs);
+    async function loadLabels() {
+      try {
+        const stored = await AsyncStorage.getItem(storageKey);
+        if (
+          !controller.signal.aborted &&
+          stored &&
+          installCatalogue(target, JSON.parse(stored))
+        )
+          refreshLabels((n) => n + 1);
+      } catch {
+        // A damaged offline cache must not prevent a fresh download.
+      }
+      if (!API.baseUrl || controller.signal.aborted) return;
+      try {
+        const response = await fetch(API.baseUrl + "/cloud/translations/" + language, {
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const data: unknown = await response.json();
+        if (!controller.signal.aborted && installCatalogue(target, data)) {
+          refreshLabels((n) => n + 1);
+          await AsyncStorage.setItem(storageKey, JSON.stringify(data));
+        }
+      } catch {
+        // Cached and bundled translations remain available offline.
+      }
+    }
+    void loadLabels().finally(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [ready, language]);
+
   async function setLanguage(next: Language) {
     // Save before committing the selection so storage failures remain visible and retryable.
     await saveLanguagePreference(AsyncStorage, next);

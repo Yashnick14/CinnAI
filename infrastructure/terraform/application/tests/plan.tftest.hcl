@@ -24,3 +24,15 @@ run "offline_plan" {
     error_message = "Replica guard changed."
   }
 }
+
+run "translator_secret_reference" {
+  command = plan
+  variables {
+    enable_cloud_storage = true
+    enable_translator    = true
+  }
+  assert {
+    condition     = anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "AZURE_TRANSLATOR_KEY" && item.secret_name == "azure-translator-key"])
+    error_message = "Translator must use a secret reference."
+  }
+}

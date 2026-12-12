@@ -353,7 +353,7 @@ export const s = StyleSheet.create({
     lineHeight: 20,
     color: theme.muted,
   },
-  body: { fontSize: 12, lineHeight: 19, color: theme.muted },
+  body: { fontSize: theme.bodyFontSize, lineHeight: 19, color: theme.muted },
   label: {
     fontSize: 13,
     lineHeight: 19,
@@ -405,7 +405,7 @@ export const s = StyleSheet.create({
     height: 6,
     borderRadius: 3,
   },
-  badgeText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.2 },
+  badgeText: { flexShrink: 1, fontSize: 10, fontWeight: "700", letterSpacing: 0.2 },
   notice: {
     padding: 14,
     borderRadius: theme.radius.md,

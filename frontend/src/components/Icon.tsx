@@ -3,6 +3,8 @@ import { Platform } from "react-native";
 import { theme } from "../config/theme";
 
 export type IconName =
+  | "edit"
+  | "trash"
   | "home"
   | "camera"
   | "bluetooth"
@@ -19,6 +21,9 @@ export type IconName =
   | "flash"
   | "leaf";
 const paths: Record<IconName, string> = {
+  edit: "M4 16L16.5 3.5A2.1 2.1 0 0 1 19.5 6.5L7 19L3 20Z M14 6L17 9 M12 20H21",
+  trash:
+    "M3 6H21 M9 6V3H15V6 M5 6L6 20Q6 21 7 21H17Q18 21 18 20L19 6 M10 10V17 M14 10V17",
   home: "M3 10 12 3 21 10V21H15V14H9V21H3Z",
   camera: "M3 7H7L9 4H15L17 7H21V20H3Z",
   bluetooth: "M12 2V22L19 16 5 5M5 19 19 8 12 2",

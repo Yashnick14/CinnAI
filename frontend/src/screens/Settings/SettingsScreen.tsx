@@ -16,7 +16,7 @@ function AboutDetail({ label, value }: { label: string; value: string }) {
         style={{
           flex: 2,
           minWidth: 0,
-          fontSize: 14,
+          fontSize: theme.bodyFontSize,
           color: theme.muted,
           lineHeight: 24,
         }}
@@ -27,7 +27,7 @@ function AboutDetail({ label, value }: { label: string; value: string }) {
         style={{
           flex: 3,
           minWidth: 0,
-          fontSize: 15,
+          fontSize: theme.bodyFontSize,
           color: theme.muted,
           lineHeight: 24,
           textAlign: "right",
@@ -49,7 +49,7 @@ export function SettingsScreen() {
         <AboutDetail label="App name" value="CinnAI" />
         <AboutDetail label="App version" value={APP.version} />
         <View style={{ height: 1, backgroundColor: theme.line }} />
-        <AboutDetail label="Supported grades" value={SUPPORTED_GRADES.join(" , ")} />
+        <AboutDetail label="Supported grades" value={SUPPORTED_GRADES.join(", ")} />
         <AboutDetail
           label="Reference coin"
           value={`Rs. 10 - ${REFERENCE_COIN_DIAMETER_MM} mm`}

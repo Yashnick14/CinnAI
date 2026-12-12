@@ -17,3 +17,6 @@ budget_start_date = "2026-10-01T00:00:00Z"
 # Admin password: TF_VAR_postgres_admin_password from Key Vault, never this file.
 # PostgreSQL uses public networking with exact current app outbound IPv4 rules.
 # postgres_allowed_ipv4 = [] # populate from reviewed Azure outboundIpAddresses
+
+# Global TextTranslation, F0 only.
+enable_translator = false

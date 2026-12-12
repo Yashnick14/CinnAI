@@ -2,14 +2,18 @@ import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { expect, it } from "vitest";
-import { translations } from "../src/localization/translations";
+const catalogue = new Set<string>(
+  JSON.parse(
+    fs.readFileSync(path.resolve("../backend/app/cloud/ui_messages.json"), "utf8"),
+  ),
+);
 
 it("covers literal screen copy, input placeholders and accessibility labels", () => {
   const missing = new Set<string>();
   const identifiers = new Set(["mm", "CinnAI", "Google", "YYYY-MM-DD", "CONFIDENCE"]);
   function check(value: string) {
     const text = value.replace(/\s+/g, " ").trim();
-    if (/[A-Za-z]{2}/.test(text) && !identifiers.has(text) && !translations[text])
+    if (/[A-Za-z]{2}/.test(text) && !identifiers.has(text) && !catalogue.has(text))
       missing.add(text);
   }
   function scan(dir: string) {

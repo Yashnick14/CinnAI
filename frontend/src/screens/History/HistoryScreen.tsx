@@ -1,5 +1,4 @@
 import { ActionDialog } from "../../components/ActionDialog";
-import { RecordBatchAssignment } from "../../components/RecordBatchAssignment";
 import { Pressable, ActivityIndicator } from "../../components/LocalizedNative";
 import { TextInput } from "../../components/LocalizedInput";
 import { useAuth } from "../../context/AuthContext";
@@ -262,47 +261,38 @@ export function HistoryScreen({ navigation }: ScreenProps<"History">) {
       {!loading && displayed.length > 0 && visible.length === 0 && (
         <Body>No records match this search and filter.</Body>
       )}
-      {visible.map((r) => (
-        <View key={r.id} style={{ gap: 8 }}>
-          {adminView && (
-            <Body translate={false}>
-              {
-                adminView.names[
-                  adminView.records.find((item) => item.id === r.id)!.userUid
-                ]
+      {visible.map((r) => {
+        const item = adminView?.records.find((entry) => entry.id === r.id);
+        return (
+          <View key={r.id} style={{ gap: 8 }}>
+            {adminView && item && (
+              <Body translate={false}>{adminView.names[item.userUid]}</Body>
+            )}
+            <HistoryRow
+              batchAssignment={
+                adminView && item
+                  ? {
+                      ownerUid: item.userUid,
+                      recordId: item.recordId,
+                      value: r.batchId || "",
+                      batches: adminView.batches,
+                      onChanged: () => setAdminRefresh((n) => n + 1),
+                    }
+                  : undefined
               }
-            </Body>
-          )}
-          <HistoryRow
-            onDelete={adminView ? undefined : () => setDeleting(r.id)}
-            deleteDisabled={busy}
-            result={
-              adminView
-                ? {
-                    ...r,
-                    id: adminView.records.find((item) => item.id === r.id)!.recordId,
-                  }
-                : r
-            }
-            onPress={() => {
-              const item = adminView?.records.find((item) => item.id === r.id);
-              navigation.navigate(
-                "HistoryDetail",
-                item ? { id: item.recordId, ownerUid: item.userUid } : { id: r.id },
-              );
-            }}
-          />
-          {adminView && (
-            <RecordBatchAssignment
-              ownerUid={adminView.records.find((item) => item.id === r.id)!.userUid}
-              recordId={adminView.records.find((item) => item.id === r.id)!.recordId}
-              value={r.batchId || ""}
-              batches={adminView.batches}
-              onChanged={() => setAdminRefresh((n) => n + 1)}
+              onDelete={adminView ? undefined : () => setDeleting(r.id)}
+              deleteDisabled={busy}
+              result={item ? { ...r, id: item.recordId } : r}
+              onPress={() => {
+                navigation.navigate(
+                  "HistoryDetail",
+                  item ? { id: item.recordId, ownerUid: item.userUid } : { id: r.id },
+                );
+              }}
             />
-          )}
-        </View>
-      ))}
+          </View>
+        );
+      })}
       <ActionDialog
         visible={!!deleting}
         title="Delete assessment?"

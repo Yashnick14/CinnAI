@@ -17,6 +17,13 @@ def now():
     return datetime.now(timezone.utc)
 
 
+class TranslationCache(Base):
+    """Public interface labels grouped by target language."""
+    __tablename__ = "cloud_ui_translations"
+    language: Mapped[str] = mapped_column(String(2), primary_key=True)
+    messages: Mapped[dict] = mapped_column(JSON)
+
+
 class User(Base):
     __tablename__ = "cloud_users"
     uid: Mapped[str] = mapped_column(String(128), primary_key=True)

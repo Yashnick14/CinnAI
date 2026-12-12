@@ -16,7 +16,6 @@ import { validatePhoto } from "../../storage/photos";
 import { errorMessage } from "../../utils/format";
 import { randomUUID } from "expo-crypto";
 import { sensorService } from "../../services/ble";
-import { snapshotMoisture, type SessionMoisture } from "../../services/sessionMoisture";
 import { useSensor } from "../../hooks/useSensor";
 import {
   advanceMoistureCapture,
@@ -52,7 +51,7 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
   const unavailable = sensor.state !== "connected" || sensor.stale || !!sensor.error;
 
   /** Validate the review state and continue analysis with the chosen moisture snapshot. */
-  async function analyse(withoutMoisture = false) {
+  async function analyse() {
     if (!ready || lock.current) return;
     lock.current = true;
     setBusy(true);
@@ -60,24 +59,15 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
     try {
       const imageUri = await validatePhoto(route.params.imageUri);
       const current = sensorService.getSnapshot();
-      if (!withoutMoisture && !usableCapture(capture, current))
+      if (!capture.captured || !usableCapture(capture, current))
         throw new Error(
           "Moisture reading unavailable. Capture a fresh reading before Analyse.",
         );
-      const moisture: SessionMoisture = withoutMoisture
-        ? {
-            ...snapshotMoisture(current),
-            raw_value: null,
-            timestamp: null,
-            status: "UNAVAILABLE",
-            read_status: "missing",
-          }
-        : { ...capture.captured! };
       navigation.replace("Analysing", {
         ...route.params,
         imageUri,
         sessionId: randomUUID(),
-        moisture,
+        moisture: { ...capture.captured },
       });
     } catch (e) {
       setError(errorMessage(e));
@@ -107,9 +97,9 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
         <Body>
           {available
             ? t("Moisture reading captured — {quality}. ADC: {adc}", {
-                quality: t(moistureQuality(capture.captured!)),
-                adc: capture.captured!.raw_value ?? "—",
-              })
+              quality: t(moistureQuality(capture.captured!)),
+              adc: capture.captured!.raw_value ?? "—",
+            })
             : unavailable
               ? "Moisture reading unavailable"
               : sensor.medianAdc != null && sensor.medianAdc >= ADC_UNTOUCHED_THRESHOLD
@@ -128,7 +118,7 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
           </Body>
         )}
         <Button
-          title={armed ? "Recapture moisture" : "Sensor placed — capture reading"}
+          title={armed ? "Recapture Moisture" : "Capture Moisture"}
           secondary
           disabled={busy}
           onPress={() => {
@@ -151,17 +141,6 @@ export function ImageReviewScreen({ navigation, route }: ScreenProps<"ImageRevie
         busy={busy}
         onPress={() => void analyse()}
       />
-      {!available && (
-        <Button
-          title="Analyse without moisture"
-          secondary
-          disabled={!ready || busy}
-          onPress={() => void analyse(true)}
-        />
-      )}
-      {!available && (
-        <Body>Continuing without moisture reports Export Quality: UNAVAILABLE.</Body>
-      )}
       <Button
         title="Retake"
         secondary

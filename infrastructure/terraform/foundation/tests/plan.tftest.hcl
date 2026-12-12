@@ -20,3 +20,14 @@ run "offline_plan" {
   }
 }
 
+
+run "free_translator" {
+  command = plan
+  variables {
+    enable_translator = true
+  }
+  assert {
+    condition     = azurerm_cognitive_account.translator[0].sku_name == "F0" && azurerm_cognitive_account.translator[0].kind == "TextTranslation" && azurerm_cognitive_account.translator[0].location == "global"
+    error_message = "Only the global free Translator account is approved."
+  }
+}

@@ -110,31 +110,51 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
   );
   return (
     <Page>
-      <Heading
-        title="Grading Record"
-        subtitle={result ? `#${recordLabel(result.id)}` : undefined}
-      />
+      <View style={{ gap: 4 }}>
+        <Heading title="Grading Record" />
+        {result && (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <Text
+              translate={false}
+              style={{ color: theme.muted, fontSize: 13, lineHeight: 20 }}
+            >
+              #{recordLabel(result.id)}
+            </Text>
+            <View style={{ flexShrink: 1 }}>
+              <StatusBadge
+                label={result.finalStatus}
+                tone={
+                  result.finalStatus === "GRADE_ACCEPTED"
+                    ? "success"
+                    : result.finalStatus === "MOISTURE_NON_COMPLIANT"
+                      ? "danger"
+                      : "warning"
+                }
+              />
+            </View>
+          </View>
+        )}
+      </View>
       {error && <WarningMessage text={error} error />}
       {!result && !error && <ActivityIndicator />}
       {result && (
         <>
           {result.isMock && <DemoNotice />}
           <CapturedPhoto uri={result.imageUri} height={200} />
-          <StatusBadge
-            label={result.finalStatus}
-            tone={
-              result.finalStatus === "GRADE_ACCEPTED"
-                ? "success"
-                : result.finalStatus === "MOISTURE_NON_COMPLIANT"
-                  ? "danger"
-                  : "warning"
-            }
-          />
           <Section title="SAMPLE INFORMATION">
-            {!!result.batchId && (
-              <Row label="Batch" value={result.batchName || result.batchId} translateValue={false} />
-            )}
             <Row label="Sample ID" value={recordLabel(result.id)} />
+            <Row
+              label="Batch"
+              value={result.batchName || result.batchId || t("Unassigned")}
+              translateValue={false}
+            />
             <Row
               label="Grading date"
               value={new Date(result.timestamp).toLocaleDateString(localeFor(language))}

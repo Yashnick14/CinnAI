@@ -4,6 +4,10 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
+    "prestart": "npm run translations:extract",
+    "prego": "npm run translations:extract",
+    "translations:extract": "node scripts/translation-catalog.mjs",
+    "translations:check": "node scripts/translation-catalog.mjs --check",
     "eas:link": "node scripts/configure-eas-project.mjs",
     "start": "expo start --dev-client",
     "go": "expo start --go",

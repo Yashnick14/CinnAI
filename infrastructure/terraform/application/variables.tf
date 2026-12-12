@@ -55,6 +55,16 @@ variable "gemini_secret_name" {
   default = "gemini-api-key"
 }
 
+variable "enable_translator" {
+  description = "Read the global Translator key from Key Vault after migration 0006."
+  type        = bool
+  default     = false
+  validation {
+    condition     = !var.enable_translator || var.enable_cloud_storage
+    error_message = "Translation caching requires cloud storage."
+  }
+}
+
 variable "enable_cloud_storage" {
   type    = bool
   default = false

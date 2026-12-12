@@ -1,4 +1,23 @@
 import { translations } from "./translations";
+type Catalogue = Record<string, string>;
+const remote: Record<"si" | "ta", Catalogue> = { si: {}, ta: {} };
+
+/** Only accept the requested script and plain UI labels, never markup or variables. */
+export function installCatalogue(language: "si" | "ta", data: unknown) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return false;
+  const script = language === "si" ? /[\u0D80-\u0DFF]/ : /[\u0B80-\u0BFF]/;
+  const entries = Object.entries(data).filter(
+    ([key, value]) =>
+      !/[{}0-9]/.test(key) &&
+      typeof value === "string" &&
+      script.test(value) &&
+      !/[<>{}]/.test(value),
+  );
+  if (!entries.length) return false;
+  remote[language] = Object.fromEntries(entries);
+  return true;
+}
+
 export type Language = "en" | "si" | "ta";
 export type MessageValues = Record<string, string | number>;
 export const languages = [
@@ -19,7 +38,12 @@ export function translate(
   values: MessageValues = {},
 ): string {
   const key = text.replace(/\s+/g, " ").trim();
-  const target = language === "en" ? undefined : translations[key]?.[language];
+  const target =
+    language === "en"
+      ? undefined
+      : Object.hasOwn(remote[language], key)
+        ? remote[language][key]
+        : translations[key]?.[language];
   if (target)
     return (
       (text.match(/^\s*/)?.[0] ?? "") +

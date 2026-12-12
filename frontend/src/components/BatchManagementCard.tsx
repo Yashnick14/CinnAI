@@ -7,7 +7,8 @@ import { listBatches, saveBatch, deleteBatch, type Batch } from "../services/bat
 import { Body, Button, Card, Label, WarningMessage } from "./ui";
 import { Text } from "./AppText";
 import { TextInput } from "./LocalizedInput";
-import { ActivityIndicator } from "./LocalizedNative";
+import { Icon } from "./Icon";
+import { ActivityIndicator, Pressable } from "./LocalizedNative";
 import { ActionDialog } from "./ActionDialog";
 import { theme } from "../config/theme";
 
@@ -96,7 +97,6 @@ export function BatchManagementCard() {
         <>
           <Button
             title="Create batch"
-            secondary
             disabled={busy}
             onPress={() => {
               setEditing("new");
@@ -109,40 +109,57 @@ export function BatchManagementCard() {
             <View
               key={batch.id}
               style={{
-                gap: 8,
-                paddingVertical: 10,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                paddingVertical: 6,
                 borderBottomWidth: 1,
                 borderBottomColor: theme.line,
               }}
             >
-              <Text translate={false} style={{ color: theme.ink, fontSize: 15 }}>
+              <Text
+                translate={false}
+                style={{
+                  flex: 1,
+                  minWidth: 0,
+                  color: theme.ink,
+                  fontSize: theme.bodyFontSize,
+                  fontWeight: "600",
+                }}
+              >
                 {batch.name}
               </Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Edit"
-                    secondary
-                    disabled={busy}
-                    onPress={() => {
+              {(["edit", "trash"] as const).map((action) => (
+                <Pressable
+                  key={action}
+                  accessibilityRole="button"
+                  accessibilityLabel={action === "edit" ? "Edit batch" : "Delete batch"}
+                  accessibilityHint={batch.name}
+                  disabled={busy}
+                  onPress={() => {
+                    setError("");
+                    if (action === "edit") {
                       setEditing(batch);
                       setName(batch.name);
-                      setError("");
-                    }}
+                    } else setRemoving(batch);
+                  }}
+                  style={({ pressed }) => ({
+                    width: 44,
+                    height: 44,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: 12,
+                    backgroundColor: action === "edit" ? theme.cream : theme.dangerBg,
+                    opacity: busy || pressed ? 0.55 : 1,
+                  })}
+                >
+                  <Icon
+                    name={action}
+                    size={19}
+                    color={action === "edit" ? theme.primary : theme.danger}
                   />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Button
-                    title="Delete"
-                    secondary
-                    disabled={busy}
-                    onPress={() => {
-                      setRemoving(batch);
-                      setError("");
-                    }}
-                  />
-                </View>
-              </View>
+                </Pressable>
+              ))}
             </View>
           ))}
         </>
