@@ -9,7 +9,7 @@ import {
 } from "react";
 import { API } from "../config/api";
 import {
-  installCatalogue,
+  startTranslations,
   translate,
   type Language,
   type MessageValues,
@@ -48,44 +48,33 @@ export function LanguageProvider({ children }: PropsWithChildren) {
   }, []);
   const [, refreshLabels] = useState(0);
   useEffect(() => {
-    if (!ready || language === "en") return;
-    const target = language;
-    const storageKey = "@cinnai/ui-v1/" + language;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), API.timeoutMs);
-    async function loadLabels() {
-      try {
-        const stored = await AsyncStorage.getItem(storageKey);
-        if (
-          !controller.signal.aborted &&
-          stored &&
-          installCatalogue(target, JSON.parse(stored))
-        )
-          refreshLabels((n) => n + 1);
-      } catch {
-        // A damaged offline cache must not prevent a fresh download.
-      }
-      if (!API.baseUrl || controller.signal.aborted) return;
-      try {
-        const response = await fetch(API.baseUrl + "/cloud/translations/" + language, {
-          signal: controller.signal,
-        });
-        if (!response.ok) return;
-        const data: unknown = await response.json();
-        if (!controller.signal.aborted && installCatalogue(target, data)) {
-          refreshLabels((n) => n + 1);
-          await AsyncStorage.setItem(storageKey, JSON.stringify(data));
+    const close = startTranslations(
+      AsyncStorage,
+      async (language, texts) => {
+        if (!API.baseUrl) throw new Error("Translation unavailable");
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), API.timeoutMs);
+        try {
+          const response = await fetch(
+            API.baseUrl + "/cloud/translations/" + language,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ texts }),
+              signal: controller.signal,
+            },
+          );
+          if (!response.ok) throw new Error("Translation unavailable");
+          return await response.json();
+        } finally {
+          clearTimeout(timer);
         }
-      } catch {
-        // Cached and bundled translations remain available offline.
-      }
-    }
-    void loadLabels().finally(() => clearTimeout(timer));
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [ready, language]);
+      },
+      () => refreshLabels((n) => n + 1),
+    );
+    refreshLabels((n) => n + 1);
+    return close;
+  }, []);
 
   async function setLanguage(next: Language) {
     // Save before committing the selection so storage failures remain visible and retryable.

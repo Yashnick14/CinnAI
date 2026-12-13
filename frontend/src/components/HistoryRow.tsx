@@ -40,12 +40,15 @@ export function HistoryRow({
     <>
       <Pressable
         accessibilityRole="button"
+        translateLabel={false}
         accessibilityLabel={t("Open record {id}", { id: recordLabel(result.id) })}
         onPress={onPress}
         style={({ pressed }) => [styles.row, pressed && { opacity: 0.65 }]}
       >
         <View style={styles.header}>
-          <Text style={styles.id}>#{recordLabel(result.id)}</Text>
+          <Text translate={false} style={styles.id}>
+            #{recordLabel(result.id)}
+          </Text>
           {!compact && (
             <Text
               style={{
@@ -106,6 +109,7 @@ export function HistoryRow({
           {!compact && (
             <Pressable
               accessibilityRole="button"
+              translateLabel={false}
               accessibilityLabel={t("Options for record {id}", {
                 id: recordLabel(result.id),
               })}

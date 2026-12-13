@@ -1,96 +1,115 @@
-"""Public UI catalogues for sign-in and later screens. No caller-supplied text."""
-import json
+"""Translate bounded batches of UI labels, including before sign-in."""
+import hashlib
 import os
 import re
 import time
-from pathlib import Path
 from threading import Lock
 from typing import Literal
 
 import requests
 from fastapi import APIRouter, Depends, HTTPException, Response
-from sqlalchemy import select, text
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import text
 
 from .database import get_session
 from .models import TranslationCache
 
 router = APIRouter()
-MESSAGES = json.loads(Path(__file__).with_name("ui_messages.json").read_text(encoding="utf8"))
 TARGETS = ("si", "ta")
 _locks = {lang: Lock() for lang in TARGETS}
 _retry_after = {}
-# Preserve measured limits, identifiers, template parameters and grading terminology.
-_protected = re.compile(
-    r"\d|[{}]|(?:\b(?:ADC|PASS|FAIL|Alba|CinnAI|Google|Firebase|OAuth|ESP|UNTOUCHED)\b)"
-    r"|moisture|comply|compliant|diameter|grade accepted|manual review|development build|export quality",
-    re.I,
-)
-SOURCES = tuple(s for s in MESSAGES if not _protected.search(s))
+_budgets = {}
+# Only English UI fragments. The client keeps values, IDs and numbers on device.
+_label = re.compile(r"""[A-Za-z .,!?'"’“”():;…/–—&%+#-]{2,240}""")
+_scripts = {"si": re.compile(r"[\u0d80-\u0dff]"), "ta": re.compile(r"[\u0b80-\u0bff]")}
+
+
+class Labels(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    texts: list[str] = Field(min_length=1, max_length=32)
+
+    @field_validator("texts")
+    @classmethod
+    def validate_labels(cls, labels):
+        for label in labels:
+            if (not _label.fullmatch(label) or label != label.strip()
+                    or not re.search("[a-zA-Z]{2}", label) or "://" in label):
+                raise ValueError("Expected a short English label")
+        return list(dict.fromkeys(labels))
 
 
 def translate_missing(language, missing, key):
-    """Send bounded batches of English interface strings to global Azure Translator."""
+    """Keep the Azure key server-side and accept only plain target-language text."""
+    endpoint = os.getenv("AZURE_TRANSLATOR_URL", "").strip()
+    # Never send the subscription key to an arbitrary host or redirect.
+    if not re.fullmatch(r"https://[a-z0-9.-]+\.cognitive\.microsofttranslator\.com/translate", endpoint):
+        raise ValueError("Invalid Translator endpoint")
+    result = requests.post(
+        endpoint,
+        params={"api-version": "3.0", "from": "en", "to": language},
+        headers={"Ocp-Apim-Subscription-Key": key},
+        json=[{"Text": source} for source in missing],
+        timeout=(3, 8), allow_redirects=False,
+    )
+    if result.status_code != 200:
+        raise ValueError("Translation unavailable")
+    rows = result.json()
+    if not isinstance(rows, list) or len(rows) != len(missing):
+        raise ValueError("Incomplete translation")
     translated = {}
-    script = re.compile(r"[\u0d80-\u0dff]" if language == "si" else r"[\u0b80-\u0bff]")
-    with requests.Session() as client:
-        for start in range(0, len(missing), 100):
-            group = missing[start:start + 100]
-            response = client.post(
-                "https://api.cognitive.microsofttranslator.com/translate",
-                params={"api-version": "3.0", "from": "en", "to": language},
-                headers={"Ocp-Apim-Subscription-Key": key},
-                json=[{"Text": source} for source in group],
-                timeout=(3, 8), allow_redirects=False,
-            )
-            if response.status_code != 200:
-                raise ValueError("Translation unavailable")
-            rows = response.json()
-            if not isinstance(rows, list) or len(rows) != len(group):
-                raise ValueError("Incomplete translation")
-            for source, row in zip(group, rows):
-                item = row["translations"][0]
-                value = item["text"].strip()
-                if item["to"] != language:
-                    raise ValueError("Unexpected language")
-                # Retain the original fallback for unchanged brand names or invalid results.
-                translated[source] = value if script.search(value) and not re.search(r"[<>{}]", value) else ""
+    for source, row in zip(missing, rows):
+        item = row["translations"][0]
+        value = item["text"].strip()
+        if (item["to"] == language and _scripts[language].search(value)
+                and len(value) <= 960 and not re.search(r"[<>{}\d]", value)):
+            translated[source] = value
     return translated
 
 
-@router.get("/translations/{language}")
-def catalogue(language: Literal["si", "ta"], response: Response, db=Depends(get_session)):
-    """Cache by language and English source. Only a release can introduce new text."""
-    response.headers["Cache-Control"] = "public, max-age=3600"
+def reserve(language, characters):
+    """Limit public misses per language per process to 12k characters per minute."""
+    now = time.monotonic()
+    start, used = _budgets.get(language, (now, 0))
+    if now - start >= 60:
+        start, used = now, 0
+    if used + characters > 12000:
+        return False
+    _budgets[language] = (start, used + characters)
+    return True
+
+
+@router.post("/translations/{language}")
+def translate_labels(language: Literal["si", "ta"], body: Labels, response: Response,
+                     db=Depends(get_session)):
+    """Return requested labels only. Hash English keys and bound the shared cache."""
+    response.headers["Cache-Control"] = "no-store"
+    ids = {s: hashlib.sha256(s.encode()).hexdigest() for s in body.texts}
     with _locks[language]:
+        if db.get_bind().dialect.name == "postgresql":
+            db.execute(text("SELECT pg_advisory_xact_lock(721403, :lang)"),
+                       {"lang": TARGETS.index(language)})
         row = db.get(TranslationCache, language)
-        values = row.messages if row else {}
-        missing = [s for s in SOURCES if s not in values]
+        values = dict(row.messages.get("v2", {})) if row else {}
+        missing = [s for s, digest in ids.items() if digest not in values]
         key = os.getenv("AZURE_TRANSLATOR_KEY")
         if missing and key and time.monotonic() >= _retry_after.get(language, 0):
-            # Prevent duplicate fills across overlapping Container App revisions.
-            allowed = db.get_bind().dialect.name != "postgresql" or db.scalar(
-                text("SELECT pg_try_advisory_xact_lock(721403, :lang)"),
-                {"lang": TARGETS.index(language)},
-            )
-            if allowed:
-                row = db.scalar(select(TranslationCache).where(
-                    TranslationCache.language == language
-                ).execution_options(populate_existing=True))
-                values = row.messages if row else {}
-                missing = [s for s in SOURCES if s not in values]
-                if missing:
-                    try:
-                        additions = translate_missing(language, missing, key)
-                    except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, AttributeError):
-                        # Limit retries during network outages and quota exhaustion.
-                        _retry_after[language] = time.monotonic() + 300
+            if not reserve(language, sum(map(len, missing))):
+                raise HTTPException(429, "Please retry later.", headers={"Retry-After": "60"})
+            try:
+                additions = translate_missing(language, missing, key)
+            except (requests.RequestException, ValueError, KeyError, IndexError, TypeError, AttributeError):
+                _retry_after[language] = time.monotonic() + 30
+            else:
+                if additions:
+                    values.update({ids[s]: value for s, value in additions.items()})
+                    # Keep at most 2,000 recent labels per language.
+                    data = {"v2": dict(list(values.items())[-2000:])}
+                    if row:
+                        row.messages = data
                     else:
-                        values = {**values, **additions}
-                        if row:
-                            row.messages = values
-                        else:
-                            db.add(TranslationCache(language=language, messages=values))
-                        db.commit()
-        if not values:
+                        db.add(TranslationCache(language=language, messages=data))
+                    db.commit()
+        result = {s: values[digest] for s, digest in ids.items() if digest in values}
+        if not result and missing and (not key or time.monotonic() < _retry_after.get(language, 0)):
             raise HTTPException(503, "Language temporarily unavailable.")
-        return {s: values[s] for s in SOURCES if values.get(s)}
+        return result

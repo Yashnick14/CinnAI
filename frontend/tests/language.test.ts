@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { translations } from "../src/localization/translations";
 import { translate, isLanguage } from "../src/localization/translate";
 import {
   LANGUAGE_STORAGE_KEY,
@@ -33,16 +32,6 @@ vi.mock("../src/services/reportSettings", () => ({
 }));
 
 describe("language messages", () => {
-  it("has Sinhala and Tamil text for every catalogue message with matching placeholders", () => {
-    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-    for (const [source, values] of Object.entries(translations)) {
-      expect(values.si, source).toMatch(/[\u0D80-\u0DFF]/);
-      expect(values.ta, source).toMatch(/[\u0B80-\u0BFF]/);
-      expect(placeholders(values.si), source).toEqual(placeholders(source));
-      expect(placeholders(values.ta), source).toEqual(placeholders(source));
-      expect(values.si + values.ta, source).not.toContain("\uFFFD");
-    }
-  });
   it("preserves grade codes, measurements, unknown messages and interpolated user content", () => {
     for (const language of ["en", "si", "ta"] as const) {
       for (const value of [
@@ -58,15 +47,15 @@ describe("language messages", () => {
         expect(translate(value, language)).toBe(value);
       expect(translate("{name}", language, { name: "Home" })).toBe("Home");
     }
-    expect(translate("  Welcome\n", "si")).toBe("  ආයුබෝවන්\n");
+    expect(translate("  Welcome\n", "si")).toBe("  Welcome\n");
   });
-  it("translates numeric cooldowns without changing the wait duration", () => {
+  it("displays offline numeric cooldowns without changing the wait duration", () => {
     expect(
       translate("Too many attempts. Please wait 47 seconds before trying again.", "ta"),
     ).toContain("47");
     expect(
       translate("Too many attempts. Please wait 47 seconds before trying again.", "ta"),
-    ).not.toContain("seconds");
+    ).toContain("seconds");
     expect(
       translate(
         "Confirm sensor placement, then hold it steady for {count} new readings with the same sensor status.",
@@ -120,7 +109,7 @@ describe("saved language preference", () => {
 });
 
 it.each(["si", "ta"] as const)(
-  "localizes the %s PDF without modifying company details or report calculations",
+  "renders the offline %s PDF without modifying company details or report calculations",
   (language) => {
     const now = new Date(2026, 11, 8, 12);
     const range = reportRange("day", now, "", "", language);

@@ -55,6 +55,16 @@ variable "gemini_secret_name" {
   default = "gemini-api-key"
 }
 
+variable "translator_url" {
+  description = "HTTPS endpoint for Azure text translation."
+  type        = string
+  default     = "https://api.cognitive.microsofttranslator.com/translate"
+  validation {
+    condition     = can(regex("^https://[a-z0-9.-]+[.]cognitive[.]microsofttranslator[.]com/translate$", var.translator_url))
+    error_message = "Use a Microsoft Translator HTTPS translation endpoint."
+  }
+}
+
 variable "enable_translator" {
   description = "Read the global Translator key from Key Vault after migration 0006."
   type        = bool

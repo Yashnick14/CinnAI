@@ -1,3 +1,4 @@
+import { flushTranslations } from "../localization/translate";
 import { qualityCsv } from "../services/qualityCsv";
 import { exportCsv } from "../services/exportCsv";
 import { cloudRequest } from "../services/cloudApi";
@@ -118,7 +119,7 @@ export function QualityReportExport({
         );
         return;
       }
-      await destination!.exportHtml(
+      const renderReport = () =>
         qualityReportHtml(
           records,
           range,
@@ -127,8 +128,14 @@ export function QualityReportExport({
           settings,
           language,
           reportBatchName,
-        ),
-      );
+        );
+      if (language !== "en") {
+        renderReport();
+        await flushTranslations(language);
+        if (firebaseAuth().currentUser?.uid !== owner)
+          throw new Error("Account changed. Please try again.");
+      }
+      await destination!.exportHtml(renderReport());
     } catch (e) {
       destination?.cancel();
       setError(errorMessage(e));

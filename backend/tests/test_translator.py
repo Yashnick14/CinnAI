@@ -1,4 +1,4 @@
-"""Exercise catalogue generation without calling Azure or the live database."""
+"""Exercise dynamic requests without calling Azure or the live database."""
 import importlib
 import pytest
 from alembic.migration import MigrationContext
@@ -27,7 +27,9 @@ def client(monkeypatch):
     app.include_router(tr.router, prefix="/cloud")
     app.dependency_overrides[tr.get_session] = database
     monkeypatch.setattr(tr, "_retry_after", {})
+    monkeypatch.setattr(tr, "_budgets", {})
     monkeypatch.setenv("AZURE_TRANSLATOR_KEY", "test-key")
+    monkeypatch.setenv("AZURE_TRANSLATOR_URL", "https://test.cognitive.microsofttranslator.com/translate")
     with TestClient(app) as api:
         yield api
     with engine.begin() as connection:
@@ -36,11 +38,11 @@ def client(monkeypatch):
         assert "cloud_ui_translations" not in inspect(connection).get_table_names()
 
 
-def test_public_catalogue_only_translates_owned_copy(client, monkeypatch):
+def test_live_labels_cache_by_source_and_language(client, monkeypatch):
     calls = []
 
-    def post(self, url, **kwargs):
-        assert url.startswith("https://api.cognitive.microsofttranslator.com/")
+    def post(url, **kwargs):
+        assert url == tr.os.environ["AZURE_TRANSLATOR_URL"]
         assert kwargs["headers"]["Ocp-Apim-Subscription-Key"] == "test-key"
         assert kwargs["allow_redirects"] is False
         lang = kwargs["params"]["to"]
@@ -57,16 +59,22 @@ def test_public_catalogue_only_translates_owned_copy(client, monkeypatch):
 
         return Result()
 
-    monkeypatch.setattr(tr.requests.Session, "post", post)
+    monkeypatch.setattr(tr.requests, "post", post)
     url = "/cloud/translations/si"
-    assert client.get(url + "?text=private").json()["Welcome"] == "ආයුබෝවන්"
-    assert calls == list(tr.SOURCES)
-    assert not any(key in calls for key in ("private", "14% or below", "ADC", "Alba"))
-    assert client.get(url).status_code == 200
-    assert len(calls) == len(tr.SOURCES)
-    assert client.get("/cloud/translations/ta").json()["Welcome"] == "வணக்கம்"
-    assert client.get("/cloud/translations/fr").status_code == 422
-    assert client.post(url, json={"text": "private"}).status_code == 405
+    body = {"texts": ["Capture Moisture", "Capture Moisture", "New button"]}
+    assert client.post(url, json=body).json()["Capture Moisture"] == "ආයුබෝවන්"
+    assert calls == ["Capture Moisture", "New button"]
+    assert client.post(url, json={"texts": ["New button"]}).json() == {"New button": "ආයුබෝවන්"}
+    assert len(calls) == 2
+    assert client.post("/cloud/translations/ta", json=body).json()["New button"] == "வணக்கம்"
+    assert len(calls) == 4
+    assert client.get(url).status_code == 405
+    assert client.post("/cloud/translations/fr", json=body).status_code == 422
+    for labels in ([], ["Hello"] * 33, ["A" * 241], ["a@example.com"], ["1750"], ["<b>"]):
+        assert client.post(url, json={"texts": labels}).status_code == 422
+    tr._budgets["si"] = (tr.time.monotonic(), 12000)
+    assert client.post(url, json={"texts": ["Unseen"]}).status_code == 429
+    assert client.post(url, json=body).status_code == 200
 
 
 def test_unavailable_service_is_bounded(client, monkeypatch):
@@ -78,10 +86,18 @@ def test_unavailable_service_is_bounded(client, monkeypatch):
 
     monkeypatch.setattr(tr, "translate_missing", fail)
     for _ in range(2):
-        response = client.get("/cloud/translations/ta")
+        response = client.post("/cloud/translations/ta", json={"texts": ["Welcome"]})
         assert response.status_code == 503
         assert "sensitive" not in response.text
     assert len(attempts) == 1
     monkeypatch.delenv("AZURE_TRANSLATOR_KEY")
-    assert client.get("/cloud/translations/si").status_code == 503
+    assert client.post("/cloud/translations/si", json={"texts": ["Welcome"]}).status_code == 503
     assert len(attempts) == 1
+
+
+@pytest.mark.parametrize("endpoint", ["", "http://example.org/translate", "https://example.org/translate"])
+def test_invalid_endpoint_never_receives_key(client, monkeypatch, endpoint):
+    monkeypatch.setenv("AZURE_TRANSLATOR_URL", endpoint)
+    monkeypatch.setattr(tr.requests, "post", lambda *a, **kw: pytest.fail("Unexpected request"))
+    response = client.post("/cloud/translations/si", json={"texts": ["Welcome"]})
+    assert response.status_code == 503

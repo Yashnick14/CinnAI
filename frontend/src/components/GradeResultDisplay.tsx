@@ -124,7 +124,7 @@ export function GradeResultDisplay({ result }: { result: GradingResult }) {
             separately validated accuracy score.
           </Body>
           <Row label="Source" value={result.source} />
-          <Row label="Record ID" value={result.id} />
+          <Row translateValue={false} label="Record ID" value={result.id} />
         </Card>
       )}
     </>

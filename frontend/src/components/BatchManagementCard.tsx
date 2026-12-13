@@ -134,6 +134,7 @@ export function BatchManagementCard() {
                   key={action}
                   accessibilityRole="button"
                   accessibilityLabel={action === "edit" ? "Edit batch" : "Delete batch"}
+                  translateHint={false}
                   accessibilityHint={batch.name}
                   disabled={busy}
                   onPress={() => {

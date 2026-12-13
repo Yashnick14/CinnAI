@@ -1,5 +1,6 @@
 import { isLanguage, type Language } from "./translate";
-export const LANGUAGE_STORAGE_KEY = "@cinnai/language";
+export const LANGUAGE_STORAGE_KEY =
+  process.env.EXPO_PUBLIC_LANGUAGE_STORAGE_KEY?.trim() || "@cinnai/language";
 type PreferenceStorage = {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;

@@ -131,6 +131,13 @@ resource "azurerm_container_app" "api" {
           secret_name = "azure-translator-key"
         }
       }
+      dynamic "env" {
+        for_each = var.enable_translator ? [1] : []
+        content {
+          name  = "AZURE_TRANSLATOR_URL"
+          value = var.translator_url
+        }
+      }
       startup_probe {
         transport               = "HTTP"
         port                    = 8000

@@ -10,15 +10,26 @@ import { useLanguage } from "../localization/LanguageContext";
 /** Keep accessibility chrome in the selected language without changing values or handlers. */
 export const Pressable = forwardRef<
   ComponentRef<typeof NativePressable>,
-  ComponentProps<typeof NativePressable>
->(function Pressable(props, ref) {
+  ComponentProps<typeof NativePressable> & {
+    translateHint?: boolean;
+    translateLabel?: boolean;
+  }
+>(function Pressable({ translateHint = true, translateLabel = true, ...props }, ref) {
   const { t } = useLanguage();
   return (
     <NativePressable
       {...props}
       ref={ref}
-      accessibilityLabel={props.accessibilityLabel && t(props.accessibilityLabel)}
-      accessibilityHint={props.accessibilityHint && t(props.accessibilityHint)}
+      accessibilityLabel={
+        translateLabel && props.accessibilityLabel
+          ? t(props.accessibilityLabel)
+          : props.accessibilityLabel
+      }
+      accessibilityHint={
+        translateHint && props.accessibilityHint
+          ? t(props.accessibilityHint)
+          : props.accessibilityHint
+      }
     />
   );
 });

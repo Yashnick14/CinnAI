@@ -149,7 +149,11 @@ export function HistoryDetailScreen({ route }: ScreenProps<"HistoryDetail">) {
           {result.isMock && <DemoNotice />}
           <CapturedPhoto uri={result.imageUri} height={200} />
           <Section title="SAMPLE INFORMATION">
-            <Row label="Sample ID" value={recordLabel(result.id)} />
+            <Row
+              translateValue={false}
+              label="Sample ID"
+              value={recordLabel(result.id)}
+            />
             <Row
               label="Batch"
               value={result.batchName || result.batchId || t("Unassigned")}

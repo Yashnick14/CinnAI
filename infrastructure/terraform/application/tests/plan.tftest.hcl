@@ -35,4 +35,8 @@ run "translator_secret_reference" {
     condition     = anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "AZURE_TRANSLATOR_KEY" && item.secret_name == "azure-translator-key"])
     error_message = "Translator must use a secret reference."
   }
+  assert {
+    condition     = anytrue([for item in azurerm_container_app.api.template[0].container[0].env : item.name == "AZURE_TRANSLATOR_URL" && item.value == var.translator_url])
+    error_message = "Translator endpoint missing."
+  }
 }
